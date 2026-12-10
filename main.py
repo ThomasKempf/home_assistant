@@ -1,5 +1,8 @@
+import home_assistant_com as com
 import requests
 import time
+import json
+import websocket
 
 # HA_URL = "http://127.0.0.1:8123"
 
@@ -18,32 +21,70 @@ headers = {
     "Content-Type": "application/json"
 }
 
-def refrech_utilisateur(utilisateur : str) -> None:
-    """
-    Récupère la valeur actuelle de l'entité input_select.utilisateur depuis Home Assistant.
 
-    :param utilisateur: L'utilisateur actif actuel (peut être None au début).
-    :return: La valeur actuelle de l'entité input_select.utilisateur.
+def get_rooms():
     """
-    response = requests.get(
-        f"{HA_URL}/api/states/{list_utilisateur}",
-        headers=headers,
-        timeout=10  
-    )
-    response.raise_for_status()
-    data = response.json()
-    valeur_actuelle = data["state"]
-    if valeur_actuelle != utilisateur:
-        print(valeur_actuelle)
-        utilisateur = valeur_actuelle
-    return utilisateur
+    Récupère la liste des pièces de Home Assistant via WebSocket.
+    """
+
+    ws_url = HA_URL.replace("https://", "wss://")
+    ws_url = ws_url.replace("http://", "ws://")
+    ws_url += "/api/websocket"
+
+    ws = websocket.create_connection(ws_url, timeout=10)
+
+    try:
+        # Réception du message initial
+        message = json.loads(ws.recv())
+
+        if message["type"] != "auth_required":
+            raise Exception("Authentification WebSocket inattendue")
+
+        # Authentification
+        ws.send(json.dumps({
+            "type": "auth",
+            "access_token": TOKEN
+        }))
+
+        auth_response = json.loads(ws.recv())
+
+        if auth_response["type"] != "auth_ok":
+            raise Exception("Échec de l'authentification WebSocket")
+
+        # Demande de la liste des pièces
+        ws.send(json.dumps({
+            "id": 1,
+            "type": "config/area_registry/list"
+        }))
+
+        response = json.loads(ws.recv())
+
+        if not response.get("success"):
+            raise Exception(f"Erreur Home Assistant : {response}")
+
+        areas = response["result"]
+
+        print("\nPièces de la maison :")
+
+        for area in areas:
+            print(f"- {area['name']} (ID: {area['area_id']})")
+
+        return areas
+
+    finally:
+        ws.close()
+
 
 
 def main():
-    utilisateur_acitf = None
     print("Surveillance démarrée...")
+    print(get_rooms())
+    liste_utilisateur = com.Liste_deroulante("utilisateur")
     while True:
-        utilisateur_acitf = refrech_utilisateur(utilisateur_acitf)
+        old_utilisateur_actif = utilisateur_acitf
+        utilisateur_acitf = liste_utilisateur.options_actif()
+        if utilisateur_acitf != old_utilisateur_actif:
+            print(utilisateur_acitf)
         time.sleep(1)
 
 if __name__ == "__main__":
