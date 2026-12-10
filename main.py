@@ -1,5 +1,5 @@
 import requests
-
+import time
 
 # HA_URL = "http://127.0.0.1:8123"
 
@@ -10,28 +10,37 @@ HA_URL = "http://89.92.164.147:49152"
 TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiI4YzAzYmQ1YzAwMDU0NWEzYmJmOTE2NDE1Y2YxZWZjYiIsImlhdCI6MTc5NjkwNzk3OSwiZXhwIjoyMTEyMjY3OTc5fQ.bX34GN7eq_2uYNZhavj7tZZpVo1bjXouF9Z1hpgCTt0"
 
 
-
 # Entité à lire
-ENTITY_ID = "input_select.utilisateur"
+list_utilisateur = "input_select.utilisateur"
 
 headers = {
     "Authorization": f"Bearer {TOKEN}",
     "Content-Type": "application/json"
 }
 
-response = requests.get(
-    f"{HA_URL}/api/states/{ENTITY_ID}",
-    headers=headers
-)
-
-if response.status_code == 200:
+def refrech_utilisateur():
+    """
+    Récupère la valeur actuelle de l'entité input_select.utilisateur depuis Home Assistant.
+    """
+    response = requests.get(
+        f"{HA_URL}/api/states/{list_utilisateur}",
+        headers=headers,
+        timeout=10
+    )
+    response.raise_for_status()
     data = response.json()
+    valeur_actuelle = data["state"]
+    if valeur_actuelle != ancienne_valeur:
+        print(valeur_actuelle)
+        ancienne_valeur = valeur_actuelle
 
-    options = data["attributes"]["options"]
 
-    print("Liste des utilisateurs :")
+def main():
+    ancienne_valeur = None
+    print("Surveillance démarrée...")
+    while True:
+        refrech_utilisateur()
+        time.sleep(2)
 
-    for utilisateur in options:
-        print(utilisateur)
-else:
-    print("Erreur :", response.status_code, response.text)
+if __name__ == "__main__":
+    main()
