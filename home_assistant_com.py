@@ -1,6 +1,10 @@
 """ce fichier contient les fonctions communiquant avec home assistant"""
 
 import requests
+import websocket
+import json
+
+# HA_URL = "http://127.0.0.1:8123"
 
 HA_URL = "http://89.92.164.147:49152"
 # Jeton d'accès longue durée
@@ -53,7 +57,6 @@ class Liste_deroulante:
         )
         response.raise_for_status()
         data = response.json()
-        print(data)
         return data["state"]  
 
 
@@ -71,3 +74,30 @@ class Liste_deroulante:
         response.raise_for_status()
         data = response.json()
         return data["attributes"]["options"]
+
+
+def liste_pieces() -> list:
+    """
+    Récupère la liste des pièces de Home Assistant via WebSocket.
+    """
+    ws_url = HA_URL.replace("https://", "wss://")
+    ws_url = ws_url.replace("http://", "ws://")
+    ws_url += "/api/websocket"
+    ws = websocket.create_connection(ws_url, timeout=10)
+    # Réception du message initial
+    message = json.loads(ws.recv())
+    # Authentification
+    ws.send(json.dumps({
+        "type": "auth",
+        "access_token": TOKEN
+    }))
+    auth_response = json.loads(ws.recv())
+    # Demande de la liste des pièces
+    ws.send(json.dumps({
+        "id": 1,
+        "type": "config/area_registry/list"
+    }))
+    response = json.loads(ws.recv())
+    ws.close()
+    return response["result"]
+

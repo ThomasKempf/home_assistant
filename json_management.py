@@ -33,14 +33,20 @@ class JsonManager:
         """
         Crée un fichier JSON vide pour stocker les informations de l'utilisateur.
         """
-        liste_utilisateur = com.Liste_deroulante("utilisateur")
+        # création de la structure de base du fichier JSON
         ha = {
             "utilisateur": {},
             "maison": {},
         }
+        # récupération de la liste des utilisateurs depuis Home Assistant
+        liste_utilisateur = com.Liste_deroulante("utilisateur")
         for nom in enumerate(liste_utilisateur.liste_options()):
             ha['utilisateur'][nom[1]] = {"etat": "absend", "evenements": []}
+        # récupération de la liste des pièces depuis Home Assistant
+        for area in com.liste_pieces():
+            ha['maison'][area['name']] = {"id": area['area_id'], "evenements": []}
         print(ha)
+        # écriture du fichier JSON
         with open(NOM_FICHIER, "w") as fichier:
             json.dump(ha, fichier, indent=4)
 
