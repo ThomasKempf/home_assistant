@@ -18,29 +18,33 @@ headers = {
     "Content-Type": "application/json"
 }
 
-def refrech_utilisateur():
+def refrech_utilisateur(utilisateur : str) -> None:
     """
     Récupère la valeur actuelle de l'entité input_select.utilisateur depuis Home Assistant.
+
+    :param utilisateur: L'utilisateur actif actuel (peut être None au début).
+    :return: La valeur actuelle de l'entité input_select.utilisateur.
     """
     response = requests.get(
         f"{HA_URL}/api/states/{list_utilisateur}",
         headers=headers,
-        timeout=10
+        timeout=10  
     )
     response.raise_for_status()
     data = response.json()
     valeur_actuelle = data["state"]
-    if valeur_actuelle != ancienne_valeur:
+    if valeur_actuelle != utilisateur:
         print(valeur_actuelle)
-        ancienne_valeur = valeur_actuelle
+        utilisateur = valeur_actuelle
+    return utilisateur
 
 
 def main():
-    ancienne_valeur = None
+    utilisateur_acitf = None
     print("Surveillance démarrée...")
     while True:
-        refrech_utilisateur()
-        time.sleep(2)
+        utilisateur_acitf = refrech_utilisateur(utilisateur_acitf)
+        time.sleep(1)
 
 if __name__ == "__main__":
     main()
