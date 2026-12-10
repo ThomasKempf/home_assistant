@@ -1,16 +1,30 @@
 import home_assistant_com as com
+from json_management import JsonManager
 import time
 
 def main():
-    print("Surveillance démarrée...")
-    liste_utilisateur = com.Liste_deroulante("utilisateur")
-    old_utilisateur_actif = liste_utilisateur.options_actif()
+    file = JsonManager()
+
+    demon = com.Demon()
+    demon.start()
+    etat = file.lire_etat_utilisateur(com.liste_utilisateur.option_active)
+    com.liste_etat.forcer_option(etat)
     while True:
-        utilisateur_acitf = liste_utilisateur.options_actif()
-        if utilisateur_acitf != old_utilisateur_actif:
-            print(utilisateur_acitf)
-            old_utilisateur_actif = utilisateur_acitf
-        time.sleep(1)
+        utilisateur = com.liste_utilisateur.option_active
+        if demon.new_utilisateur_actif:
+            # ecrire sur home assistant l'état du nouvelle utilisateur
+            etat = file.lire_etat_utilisateur(utilisateur)
+            com.liste_etat.forcer_option(etat)
+            demon.new_utilisateur_actif = False
+            print(utilisateur, etat)
+        if demon.new_etat_actif:
+            # ecris dans le json le nouvelle état donné par home assistant
+            etat = com.liste_etat.option_active
+            file.ecrire_etat_utilisateur(utilisateur, etat)
+            demon.new_etat_actif = False
+            print(utilisateur, etat)
+
+        
 
 if __name__ == "__main__":
     main()

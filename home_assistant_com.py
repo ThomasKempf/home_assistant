@@ -3,6 +3,8 @@
 import requests
 import websocket
 import json
+import threading
+import time
 
 # HA_URL = "http://127.0.0.1:8123"
 
@@ -17,12 +19,12 @@ headers = {
 }
 
 
-
 class Liste_deroulante:
     def __init__(self,nom_friendly):
         """Classe représentant une liste déroulante dans Home Assistant."""
         self.nom_friendly = nom_friendly
         self.nom_entite = self.trouve_nom_entite()
+        self.option_active = self.options_actif()
 
 
     def trouve_nom_entite(self) -> str:
@@ -42,6 +44,27 @@ class Liste_deroulante:
             if entite["entity_id"].startswith("input_select.") and entite["attributes"].get("friendly_name") == self.nom_friendly:
                 return entite["entity_id"]
         raise ValueError(f"Aucune entité trouvée pour le nom friendly '{self.nom_friendly}'")
+        
+
+    def forcer_option(self, option: str) -> None:
+        """
+        Force la sélection d'une option dans Home Assistant.
+
+        :param option: Option à sélectionner.
+        """
+        if option not in self.liste_options():
+            raise ValueError(f"Option '{option}' inexistante dans la liste.")
+
+        response = requests.post(
+            f"{HA_URL}/api/services/input_select/select_option",
+            headers=headers,
+            json={
+                "entity_id": self.nom_entite,
+                "option": option
+            },
+            timeout=10
+        )
+        response.raise_for_status()
 
 
     def options_actif(self) -> str:
@@ -58,6 +81,17 @@ class Liste_deroulante:
         response.raise_for_status()
         data = response.json()
         return data["state"]  
+
+
+    def nouvelle_option_active(self) -> bool:
+        """
+        vérifie si il y a une nouvelle option active et met à jour la variable interne
+        """
+        new_option_active = self.options_actif()
+        if new_option_active != self.option_active:
+            self.option_active = new_option_active
+            return True
+        return False
 
 
     def liste_options(self) -> list:
@@ -101,3 +135,32 @@ def liste_pieces() -> list:
     ws.close()
     return response["result"]
 
+
+"""
+
+Varaible globale pour main
+
+"""
+
+liste_utilisateur = Liste_deroulante("utilisateur")
+liste_etat = Liste_deroulante("etat")
+
+"""
+
+DEMON
+
+"""
+
+class Demon(threading.Thread):
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.new_utilisateur_actif = False
+        self.new_etat_actif = False
+
+    def run(self):
+        while True:
+            # vérifie si l'utilisateur actif a changé
+            if liste_utilisateur.nouvelle_option_active():
+                self.new_utilisateur_actif = True
+            if liste_etat.nouvelle_option_active():
+                self.new_etat_actif = True
