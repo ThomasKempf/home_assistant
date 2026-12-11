@@ -17,7 +17,7 @@ headers = {
     "Authorization": f"Bearer {TOKEN}",
     "Content-Type": "application/json"
 }
-
+u
 
 class Liste_deroulante:
     def __init__(self,nom_friendly):
@@ -134,6 +134,36 @@ def liste_pieces() -> list:
     response = json.loads(ws.recv())
     ws.close()
     return response["result"]
+
+
+
+def lire_entitee_texte(nom: str) -> str:
+
+    response = requests.get(
+        f"{HA_URL}/api/states/{nom}",
+        headers=headers,
+        timeout=10
+    )
+
+    response.raise_for_status()
+
+    return response.json()["state"]
+
+
+
+
+def ecris_entitee_texte(nom: str, text: str) -> None:
+    response = requests.post(
+        f"{HA_URL}/api/services/input_text/set_value",
+        headers=headers,
+        json={
+            "entity_id": nom,
+            "value": text
+        },
+        timeout=10
+    )
+    response.raise_for_status()
+
 
 
 """

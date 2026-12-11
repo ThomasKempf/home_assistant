@@ -1,14 +1,22 @@
 import home_assistant_com as com
 from json_management import JsonManager
 import time
+import json
 
 def main():
     file = JsonManager()
-
     demon = com.Demon()
     demon.start()
     etat = file.lire_etat_utilisateur(com.liste_utilisateur.option_active)
     com.liste_etat.forcer_option(etat)
+    # écrire liste des pièces dans HA
+    liste_piece = com.liste_pieces()
+    liste_noms_pieces = [piece["name"] for piece in liste_piece]
+    json_pieces = json.dumps(liste_noms_pieces, ensure_ascii=False)
+    print(com.lire_entitee_texte("input_text.liste_pieces"))
+    com.ecris_entitee_texte("input_text.liste_pieces",str(json_pieces))
+    print()
+    print(com.lire_entitee_texte("input_text.liste_pieces"))
     while True:
         utilisateur = com.liste_utilisateur.option_active
         if demon.new_utilisateur_actif:
