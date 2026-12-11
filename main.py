@@ -23,6 +23,10 @@ def main():
             file.ecrire_etat_utilisateur(utilisateur, etat)
             demon.new_etat_actif = False
             print(utilisateur, etat)
+        if demon.new_jour_actif:
+            # met l'affichage à jour avec le nouveau jour
+            print(com.liste_jour.option_active)
+            demon.new_jour_actif = False
 
         
 
