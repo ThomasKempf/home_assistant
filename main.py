@@ -35,6 +35,9 @@ def main():
             # met l'affichage à jour avec le nouveau jour
             print(com.liste_jour.option_active)
             demon.new_jour_actif = False
+        if com.nouveau_programme:
+            print("nouveau programme")
+            demon.serveur.nouveau_programme = False
 
         
 

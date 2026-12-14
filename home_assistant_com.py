@@ -5,6 +5,7 @@ import websocket
 import json
 import threading
 import time
+from serveurs import Serveur
 
 # HA_URL = "http://127.0.0.1:8123"
 
@@ -17,7 +18,6 @@ headers = {
     "Authorization": f"Bearer {TOKEN}",
     "Content-Type": "application/json"
 }
-u
 
 class Liste_deroulante:
     def __init__(self,nom_friendly):
@@ -175,6 +175,7 @@ Varaible globale pour main
 liste_utilisateur = Liste_deroulante("utilisateur")
 liste_etat = Liste_deroulante("etat")
 liste_jour = Liste_deroulante("jour")
+nouveau_programme = None
 
 """
 
@@ -188,6 +189,9 @@ class Demon(threading.Thread):
         self.new_utilisateur_actif = False
         self.new_etat_actif = False
         self.new_jour_actif = False
+        self.serveur = Serveur()
+        self.serveur.start()
+        self.serveur.nouveau_programme
 
     def run(self):
         while True:
@@ -198,3 +202,4 @@ class Demon(threading.Thread):
                 self.new_etat_actif = True
             if liste_jour.nouvelle_option_active():
                 self.new_jour_actif = True
+            nouveau_programme = self.serveur.nouveau_programme

@@ -1,0 +1,232 @@
+
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Nouveau Programme</title>
+
+<style>
+
+body {
+    font-family: Arial, sans-serif;
+    max-width: 900px;
+    margin: auto;
+    padding: 20px;
+}
+
+.bloc {
+    margin-bottom: 20px;
+}
+
+.piece {
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid #cccccc;
+    border-radius: 8px;
+}
+
+.temperature {
+    display: none;
+    margin-top: 10px;
+}
+
+button {
+    margin-top: 20px;
+    padding: 10px 30px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>Nouveau programme</h1>
+
+<div class="bloc">
+
+    <label>Nom</label><br>
+
+    <input
+        type="text"
+        id="nom"
+        style="width:300px;">
+
+</div>
+
+
+<div class="bloc">
+
+    <label>Début</label>
+
+    <input
+        type="time"
+        id="debut"
+        required>
+
+    <label style="margin-left:20px;">
+        Fin
+    </label>
+
+    <input
+        type="time"
+        id="fin"
+        required>
+
+</div>
+
+
+<h2>Pièces</h2>
+
+{% for nom, piece in pieces.items() %}
+
+<div class="piece">
+
+    <label>
+
+        <input
+            type="checkbox"
+            class="piece_checkbox"
+            value="{{ nom }}"
+            onchange="toggleTemperature(this, '{{ piece.id }}')">
+
+        {{ nom }}
+
+    </label>
+
+    <div
+        class="temperature"
+        id="temp_{{ piece.id }}">
+
+        Température :
+
+        <input
+            type="number"
+            min="10"
+            max="30"
+            step="0.5"
+            value="20">
+
+        °C
+
+    </div>
+
+</div>
+
+{% endfor %}
+
+
+<button onclick="creerProgramme()">
+    Créer
+</button>
+
+
+<script>
+
+
+function toggleTemperature(checkbox, id)
+{
+    let zone = document.getElementById("temp_" + id);
+
+    zone.style.display =
+        checkbox.checked ? "block" : "none";
+}
+
+
+
+async function creerProgramme()
+{
+
+    // Récupération des horaires
+    const debut = document.getElementById("debut").value;
+    const fin = document.getElementById("fin").value;
+
+
+    // Vérification des horaires
+    if (!debut || !fin)
+    {
+        alert("Veuillez sélectionner une heure de début et de fin.");
+        return;
+    }
+
+
+    // Création du programme
+    const programme = {
+
+        nom: document.getElementById("nom").value,
+
+        debut: debut,
+
+        fin: fin,
+
+        pieces: {}
+
+    };
+
+
+    // Récupération des pièces sélectionnées
+    document.querySelectorAll(".piece").forEach(piece =>
+    {
+
+        const checkbox = piece.querySelector(".piece_checkbox");
+
+        if (checkbox.checked)
+        {
+
+            const temperature = piece.querySelector(
+                "input[type='number']"
+            );
+
+            programme.pieces[checkbox.value] =
+                parseFloat(temperature.value);
+
+        }
+
+    });
+
+
+    // Envoi au serveur Flask via Ingress
+    try
+    {
+
+        const response = await fetch("creer_programme", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify(programme)
+
+        });
+
+
+        const resultat = await response.json();
+
+        alert(resultat.message);
+
+    }
+    catch (erreur)
+    {
+
+        alert("Erreur lors de l'enregistrement du programme.");
+
+        console.error(erreur);
+
+    }
+
+}
+
+
+</script>
+
+</body>
+</html>
