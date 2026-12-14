@@ -20,8 +20,6 @@ class Serveur:
             self.dossier_application / "templates"
         )
 
-        self.dossier_config = Path("/config")
-
         self.fichier_html = (
             self.dossier_templates / "programme.html"
         )
@@ -43,30 +41,21 @@ class Serveur:
         self._generer_html()
         self._configurer_routes()
 
-
-    # ======================================================
+    # ==================================================
     # VERIFICATION DES FICHIERS
-    # ======================================================
+    # ==================================================
 
     def verifier_fichiers(self):
 
-        print()
-        print("=" * 50)
-        print("VERIFICATION DES FICHIERS")
-        print("=" * 50)
-
-        # Dossier templates
         self.dossier_templates.mkdir(
             parents=True,
             exist_ok=True
         )
 
-        print("[OK] Dossier templates")
-
-        # home_assistant.json
         if not self.fichier_maison.exists():
 
-            with self.fichier_maison.open(
+            with open(
+                self.fichier_maison,
                 "w",
                 encoding="utf-8"
             ) as f:
@@ -74,20 +63,16 @@ class Serveur:
                 json.dump(
                     {"maison": {}},
                     f,
-                    ensure_ascii=False,
-                    indent=4
+                    indent=4,
+                    ensure_ascii=False
                 )
 
-            print("[CREATION] home_assistant.json")
+            print("home_assistant.json créé.")
 
-        else:
-
-            print("[OK] home_assistant.json")
-
-        # programme.json
         if not self.fichier_programme.exists():
 
-            with self.fichier_programme.open(
+            with open(
+                self.fichier_programme,
                 "w",
                 encoding="utf-8"
             ) as f:
@@ -95,102 +80,138 @@ class Serveur:
                 json.dump(
                     {},
                     f,
-                    ensure_ascii=False,
-                    indent=4
+                    indent=4,
+                    ensure_ascii=False
                 )
 
-            print("[CREATION] programme.json")
+            print("programme.json créé.")
 
-        else:
+        # Vérification du JSON de la maison
 
-            print("[OK] programme.json")
-
-        # Vérification JSON de la maison
         try:
 
-            with self.fichier_maison.open(
+            with open(
+                self.fichier_maison,
                 "r",
                 encoding="utf-8"
             ) as f:
 
                 data = json.load(f)
 
-            if not isinstance(data.get("maison"), dict):
-
+            if "maison" not in data:
                 raise ValueError(
-                    "La structure maison doit être un dictionnaire."
+                    "La clé 'maison' est absente."
                 )
 
-            print("[OK] Structure home_assistant.json valide")
+            if not isinstance(data["maison"], dict):
+                raise ValueError(
+                    "La clé 'maison' doit être un dictionnaire."
+                )
 
-        except (json.JSONDecodeError, ValueError) as erreur:
-
-            print("[ERREUR] home_assistant.json :", erreur)
+        except Exception as e:
 
             raise RuntimeError(
-                "Impossible de charger home_assistant.json. "
-                "Vérifie son contenu."
+                f"Erreur dans home_assistant.json : {e}"
             )
 
-        # Vérification JSON du programme
+        # Vérification du programme
+
         try:
 
-            with self.fichier_programme.open(
+            with open(
+                self.fichier_programme,
                 "r",
                 encoding="utf-8"
             ) as f:
 
                 json.load(f)
 
-            print("[OK] Structure programme.json valide")
-
-        except json.JSONDecodeError as erreur:
-
-            print("[ERREUR] programme.json :", erreur)
+        except Exception as e:
 
             raise RuntimeError(
-                "Le fichier programme.json est invalide."
+                f"Erreur dans programme.json : {e}"
             )
 
-        print("=" * 50)
+    # ==================================================
+    # LECTURE DE LA MAISON
+    # ==================================================
 
+    def charger_maison(self):
 
-    # ======================================================
+        with open(
+            self.fichier_maison,
+            "r",
+            encoding="utf-8"
+        ) as f:
+
+            return json.load(f)
+
+    # ==================================================
     # GENERATION HTML
-    # ======================================================
+    # ==================================================
 
     def _generer_html(self):
 
         html = """
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 
 <head>
 
-<meta charset="utf-8">
+<meta charset="UTF-8">
 
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
 
-<title>Nouveau Programme</title>
+<title>Programmation chauffage</title>
 
 <style>
 
 body {
     font-family: Arial, sans-serif;
-    max-width: 900px;
-    margin: auto;
+    background: #202124;
+    color: white;
     padding: 20px;
+    margin: 0;
 }
 
-.bloc {
-    margin-bottom: 20px;
+.container {
+    max-width: 600px;
+    margin: auto;
+}
+
+h1 {
+    text-align: center;
+}
+
+input, button {
+    box-sizing: border-box;
+    padding: 12px;
+    margin-top: 8px;
+    border-radius: 8px;
+    border: none;
+}
+
+input {
+    width: 100%;
 }
 
 .piece {
-    margin-top: 10px;
-    padding: 10px;
-    border: 1px solid #cccccc;
-    border-radius: 8px;
+    background: #303134;
+    padding: 12px;
+    margin: 10px 0;
+    border-radius: 10px;
+}
+
+.piece label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.piece input[type="checkbox"] {
+    width: auto;
+    margin: 0;
 }
 
 .temperature {
@@ -198,9 +219,14 @@ body {
     margin-top: 10px;
 }
 
+.temperature input {
+    width: 100%;
+}
+
 button {
-    margin-top: 20px;
-    padding: 10px 30px;
+    width: 100%;
+    background: #03a9f4;
+    color: white;
     font-size: 16px;
     cursor: pointer;
 }
@@ -211,42 +237,35 @@ button {
 
 <body>
 
-<h1>Nouveau programme</h1>
+<div class="container">
 
-<div class="bloc">
+<h1>Programmation chauffage</h1>
 
-    <label>Nom</label><br>
+<label>Nom du programme</label>
 
-    <input
-        type="text"
-        id="nom"
-        style="width:300px;">
+<input
+    type="text"
+    id="nom"
+    placeholder="Nom du programme"
+>
 
-</div>
+<label>Heure de début</label>
 
+<input
+    type="time"
+    id="debut"
+>
 
-<div class="bloc">
+<label>Heure de fin</label>
 
-    <label>Début</label>
-
-    <input
-        type="time"
-        id="debut"
-        required>
-
-    <label style="margin-left:20px;">
-        Fin
-    </label>
-
-    <input
-        type="time"
-        id="fin"
-        required>
-
-</div>
-
+<input
+    type="time"
+    id="fin"
+>
 
 <h2>Pièces</h2>
+
+<div id="pieces">
 
 {% for nom, piece in pieces.items() %}
 
@@ -256,28 +275,27 @@ button {
 
         <input
             type="checkbox"
-            class="piece_checkbox"
-            value="{{ nom }}"
-            onchange="toggleTemperature(this, '{{ piece.id }}')">
+            class="selection"
+            value="{{ piece.id }}"
+            onchange="toggleTemperature(this)"
+        >
 
         {{ nom }}
 
     </label>
 
-    <div
-        class="temperature"
-        id="temp_{{ piece.id }}">
+    <div class="temperature">
 
-        Température :
+        <label>Température souhaitée (°C)</label>
 
         <input
             type="number"
-            min="10"
+            class="temp"
+            min="5"
             max="30"
             step="0.5"
-            value="20">
-
-        °C
+            value="19"
+        >
 
     </div>
 
@@ -285,109 +303,123 @@ button {
 
 {% endfor %}
 
+</div>
 
 <button onclick="creerProgramme()">
-    Créer
+    Créer le programme
 </button>
 
+</div>
 
 <script>
 
+function toggleTemperature(checkbox) {
 
-function toggleTemperature(checkbox, id)
-{
-    let zone = document.getElementById("temp_" + id);
+    const temperature =
+        checkbox.closest(".piece").querySelector(".temperature");
 
-    zone.style.display =
+    temperature.style.display =
         checkbox.checked ? "block" : "none";
 }
 
 
+async function creerProgramme() {
 
-async function creerProgramme()
-{
-
-    // Récupération des horaires
+    const nom = document.getElementById("nom").value;
     const debut = document.getElementById("debut").value;
     const fin = document.getElementById("fin").value;
 
+    if (!nom || !debut || !fin) {
 
-    // Vérification des horaires
-    if (!debut || !fin)
-    {
-        alert("Veuillez sélectionner une heure de début et de fin.");
+        alert("Veuillez remplir tous les champs.");
         return;
     }
 
+    if (debut >= fin) {
 
-    // Création du programme
-    const programme = {
+        alert("L'heure de fin doit être après l'heure de début.");
+        return;
+    }
 
-        nom: document.getElementById("nom").value,
+    const pieces = [];
 
-        debut: debut,
+    document.querySelectorAll(".piece").forEach(piece => {
 
-        fin: fin,
+        const checkbox = piece.querySelector(".selection");
 
-        pieces: {}
+        if (checkbox.checked) {
 
-    };
+            const temperature =
+                piece.querySelector(".temp").value;
 
+            if (!temperature || Number(temperature) < 5 ||
+                Number(temperature) > 30) {
+                return;
+            }
 
-    // Récupération des pièces sélectionnées
-    document.querySelectorAll(".piece").forEach(piece =>
-    {
+            pieces.push({
 
-        const checkbox = piece.querySelector(".piece_checkbox");
+                id: checkbox.value,
 
-        if (checkbox.checked)
-        {
+                temperature: parseFloat(temperature)
 
-            const temperature = piece.querySelector(
-                "input[type='number']"
-            );
-
-            programme.pieces[checkbox.value] =
-                parseFloat(temperature.value);
+            });
 
         }
 
     });
 
+    if (pieces.length === 0) {
 
-    // Envoi au serveur Flask via Ingress
-    try
-    {
-
-        const response = await fetch("creer_programme", {
-
-            method: "POST",
-
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            body: JSON.stringify(programme)
-
-        });
-
-
-        const resultat = await response.json();
-
-        alert(resultat.message);
-
+        alert("Sélectionnez au moins une pièce avec une température valide.");
+        return;
     }
-    catch (erreur)
-    {
 
-        alert("Erreur lors de l'enregistrement du programme.");
+    const programme = {
+
+        nom: nom,
+        debut: debut,
+        fin: fin,
+        pieces: pieces
+
+    };
+
+    try {
+
+        const reponse = await fetch(
+            "/creer_programme",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(programme)
+            }
+        );
+
+        const resultat = await reponse.json();
+
+        if (resultat.success) {
+
+            alert("Programme créé avec succès !");
+
+        } else {
+
+            alert(resultat.message || "Erreur.");
+
+        }
+
+    } catch (erreur) {
+
+        alert("Impossible de contacter le serveur Flask.");
 
         console.error(erreur);
 
     }
 
 }
-
 
 </script>
 
@@ -400,29 +432,19 @@ async function creerProgramme()
             encoding="utf-8"
         )
 
-
-    # ======================================================
-    # CHARGEMENT MAISON
-    # ======================================================
-
-    def charger_maison(self):
-
-        with self.fichier_maison.open(
-            "r",
-            encoding="utf-8"
-        ) as f:
-
-            return json.load(f)
-
-
-    # ======================================================
-    # CONFIGURATION DES ROUTES
-    # ======================================================
+    # ==================================================
+    # ROUTES FLASK
+    # ==================================================
 
     def _configurer_routes(self):
 
+        @self.app.route("/test")
+        def test():
+
+            return "FLASK ACCESSIBLE - OK"
+
         @self.app.route("/")
-        def index():
+        def accueil():
 
             data = self.charger_maison()
 
@@ -431,90 +453,94 @@ async function creerProgramme()
                 pieces=data["maison"]
             )
 
-
         @self.app.route(
             "/creer_programme",
             methods=["POST"]
         )
         def creer_programme():
 
-            programme = request.json
+            try:
 
-            # Vérification des horaires côté serveur
-            if not programme.get("debut") or not programme.get("fin"):
+                programme = request.get_json()
+
+                if not programme:
+                    return jsonify({
+                        "success": False,
+                        "message": "Données manquantes."
+                    }), 400
+
+                if not programme.get("nom"):
+                    return jsonify({
+                        "success": False,
+                        "message": "Nom manquant."
+                    }), 400
+
+                debut = programme.get("debut")
+                fin = programme.get("fin")
+
+                if not debut or not fin or debut >= fin:
+                    return jsonify({
+                        "success": False,
+                        "message": "Horaires invalides."
+                    }), 400
+
+                if not programme.get("pieces"):
+                    return jsonify({
+                        "success": False,
+                        "message": "Aucune pièce sélectionnée."
+                    }), 400
+
+                with open(
+                    self.fichier_programme,
+                    "w",
+                    encoding="utf-8"
+                ) as f:
+
+                    json.dump(
+                        programme,
+                        f,
+                        indent=4,
+                        ensure_ascii=False
+                    )
+
+                print("Programme enregistré :")
+
+                print(json.dumps(
+                    programme,
+                    indent=4,
+                    ensure_ascii=False
+                ))
 
                 return jsonify({
-                    "message": "Les horaires de début et de fin sont obligatoires."
-                }), 400
+                    "success": True,
+                    "message": "Programme créé."
+                })
 
+            except Exception as e:
 
-            # Vérification des données
-            if not isinstance(programme.get("pieces"), dict):
+                print("Erreur :", e)
 
                 return jsonify({
-                    "message": "Les pièces sélectionnées sont invalides."
-                }), 400
+                    "success": False,
+                    "message": str(e)
+                }), 500
 
-
-            # Chemin du fichier JSON
-            fichier_json = self.fichier_programme
-
-
-            # Enregistrement du programme
-            with fichier_json.open(
-                "w",
-                encoding="utf-8"
-            ) as f:
-
-                json.dump(
-                    programme,
-                    f,
-                    ensure_ascii=False,
-                    indent=4
-                )
-
-
-            print()
-            print("=" * 50)
-            print("NOUVEAU PROGRAMME ENREGISTRÉ")
-
-            print(
-                json.dumps(
-                    programme,
-                    ensure_ascii=False,
-                    indent=4
-                )
-            )
-
-            print("Fichier :", fichier_json)
-            print("=" * 50)
-            print()
-
-
-            return jsonify({
-                "message": "Programme enregistré avec succès !"
-            })
-
-
-    # ======================================================
+    # ==================================================
     # DEMARRAGE
-    # ======================================================
+    # ==================================================
 
-    def start(self):
+    def demarrer(self):
 
         self.app.run(
             host="0.0.0.0",
-            port=8099,
-            debug=False
+            port=5000,
+            debug=False,
+            threaded=True
         )
 
-
-# ==========================================================
-# PROGRAMME PRINCIPAL
-# ==========================================================
 
 if __name__ == "__main__":
 
     serveur = Serveur()
 
-    serveur.start()
+    serveur.demarrer()
