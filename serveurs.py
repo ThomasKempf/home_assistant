@@ -531,10 +531,18 @@ async function creerProgramme() {
 
     def demarrer(self):
 
+        print("====================================")
+        print("SERVEUR FLASK")
+        print("====================================")
+        print("Adresse locale : http://127.0.0.1:5000")
+        print("Test           : http://127.0.0.1:5000/test")
+        print("====================================")
+
         self.app.run(
             host="0.0.0.0",
             port=5000,
             debug=False,
+            use_reloader=False,
             threaded=True
         )
 
