@@ -387,7 +387,7 @@ async function creerProgramme() {
     try {
 
         const reponse = await fetch(
-            "/creer_programme",
+            "/flask/creer_programme",
             {
                 method: "POST",
 
