@@ -7,9 +7,9 @@ import threading
 import time
 from serveur import Serveur
 
-# HA_URL = "http://127.0.0.1:8123"
+HA_URL = "http://127.0.0.1:8124"
 
-HA_URL = "http://82.232.145.220:18123"
+#HA_URL = "http://82.232.145.220:18123"
 # Jeton d'accès longue durée
 TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiI4YzAzYmQ1YzAwMDU0NWEzYmJmOTE2NDE1Y2YxZWZjYiIsImlhdCI6MTc5NjkwNzk3OSwiZXhwIjoyMTEyMjY3OTc5fQ.bX34GN7eq_2uYNZhavj7tZZpVo1bjXouF9Z1hpgCTt0"
 # Entité à lire
