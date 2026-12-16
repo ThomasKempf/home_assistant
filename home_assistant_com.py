@@ -7,7 +7,7 @@ import threading
 import time
 from serveur import Serveur
 
-HA_URL = "http://127.0.0.1:8124"
+HA_URL = "http://192.168.1.17:8124"
 
 #HA_URL = "http://82.232.145.220:18123"
 # Jeton d'accès longue durée
