@@ -42,7 +42,11 @@ class JsonManager:
             ha['utilisateur'][nom[1]] = {"etat": "absent", "evenements": []}
         # récupération de la liste des pièces depuis Home Assistant
         for area in com.liste_pieces():
-            ha['maison'][area['name']] = {"id": area['area_id'], "sattue":"dominant", "consigne_mini": 7}, # dominant ou soumis
+            ha['maison'][area['name']] = {
+                "id": area['area_id'],
+                "sattue": "dominant",
+                "consigne_mini": 7
+            }
         # écriture du fichier JSON
         with open(NOM_FICHIER, "w") as fichier:
             json.dump(ha, fichier, indent=4)
