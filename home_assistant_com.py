@@ -215,4 +215,3 @@ class Demon(threading.Thread):
                 self.new_etat_actif = True
             if liste_jour.nouvelle_option_active():
                 self.new_jour_actif = True
-            nouveau_programme = self.serveur.nouveau_programme
