@@ -125,8 +125,19 @@ button:disabled { opacity:.5; cursor:not-allowed; }
         </div>
       </div>
       <div class="form-grid" style="margin-top:14px">
-        <div class="field"><label for="debut">Début</label><input id="debut" type="time" required></div>
-        <div class="field"><label for="fin">Fin</label><input id="fin" type="time" required></div>
+          <div class="field">
+              <label for="debut">Début</label>
+              <input id="debut" type="text" inputmode="numeric"
+                    placeholder="HH:MM" maxlength="5"
+                    pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required>
+          </div>
+
+          <div class="field">
+              <label for="fin">Fin</label>
+              <input id="fin" type="text" inputmode="numeric"
+                    placeholder="HH:MM" maxlength="5"
+                    pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required>
+          </div>
       </div>
       <div class="field" style="margin-top:16px">
         <label>Pièces et températures de consigne (°C)</label>
@@ -351,8 +362,13 @@ $("form-evenement").addEventListener("submit", async event => {
   try {
     const donnees = collecterEvenement();
     if (!donnees.nom) throw new Error("Saisissez un nom.");
-    if (!donnees.debut || !donnees.fin || donnees.debut >= donnees.fin) {
-      throw new Error("L'heure de fin doit être après l'heure de début.");
+    const formatHeure = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    if (!formatHeure.test(donnees.debut) || !formatHeure.test(donnees.fin)) {
+        throw new Error("Saisissez les heures au format 24 h HH:MM (00:00 à 23:59).");
+    }
+
+    if (donnees.debut >= donnees.fin) {
+        throw new Error("L'heure de fin doit être après l'heure de début.");
     }
     if (!Object.keys(donnees.pieces).length) throw new Error("Sélectionnez au moins une pièce.");
     if (donnees.etat === "travail" && !donnees.jour.some(Boolean)) {
