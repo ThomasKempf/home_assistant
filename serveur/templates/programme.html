@@ -159,7 +159,7 @@ function afficherMessage(texte, erreur=false) {
 }
 
 
-const API_BASE = "/flask";
+const API_BASE = "{{ '/flask' if config.MODE == 'L' else '' }}";
 
 async function requete(url, options = {}) {
   const reponse = await fetch(API_BASE + url, {

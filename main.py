@@ -14,7 +14,7 @@ def main():
     file = JsonManager()
     demon = com.Demon()
     demon.start()
-    serveur = Serveur()
+    serveur = Serveur(args.mode)
     serveur.demarrer()
     etat = file.lire_etat_utilisateur(com.liste_utilisateur.option_active)
     com.liste_etat.forcer_option(etat)

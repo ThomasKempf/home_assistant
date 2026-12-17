@@ -9,11 +9,10 @@ from .routes import GestionRoutes
 
 class Serveur(GestionFichiers, GestionRoutes):
 
-    def __init__(self):
+    def __init__(self,mode:str):
         self.dossier_application = Path(__file__).resolve().parent
         self.dossier_projet = self.dossier_application.parent
         self.dossier_templates = self.dossier_application / "templates"
-
         # Les fichiers JSON sont à la racine, au même niveau que main.py.
         self.fichier_maison = self.dossier_projet / "home_assistant.json"
         self.fichier_programme = self.dossier_projet / "programme.json"
@@ -24,10 +23,7 @@ class Serveur(GestionFichiers, GestionRoutes):
             __name__,
             template_folder=str(self.dossier_templates)
         )
-        print("Dossier application :", self.dossier_application)
-        print("Dossier projet :", self.dossier_projet)
-        print("Fichier JSON :", self.fichier_maison)
-        print("JSON existe :", self.fichier_maison.exists())
+        self.app.config["MODE"] = mode
         self.verifier_fichiers()
         self._configurer_routes()
 

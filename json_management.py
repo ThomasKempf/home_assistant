@@ -13,8 +13,6 @@ class JsonManager:
     def __init__(self):
         if not self.check_json():
             self.creation_json()
-        else:
-            self.creation_json()
 
 
     def check_json(self) -> bool:
