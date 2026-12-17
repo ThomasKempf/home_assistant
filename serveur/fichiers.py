@@ -29,10 +29,6 @@ class GestionFichiers:
         if not isinstance(data.get("maison"), dict):
             raise ValueError("La clé 'maison' doit contenir un objet JSON.")
 
-        if not self.fichier_programme.exists():
-            with self.fichier_programme.open("w", encoding="utf-8") as fichier:
-                json.dump({}, fichier, indent=4, ensure_ascii=False)
-
     def charger_maison(self):
         with self.fichier_maison.open("r", encoding="utf-8") as fichier:
             return json.load(fichier)

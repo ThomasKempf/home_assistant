@@ -15,7 +15,6 @@ class Serveur(GestionFichiers, GestionRoutes):
         self.dossier_templates = self.dossier_application / "templates"
         # Les fichiers JSON sont à la racine, au même niveau que main.py.
         self.fichier_maison = self.dossier_projet / "home_assistant.json"
-        self.fichier_programme = self.dossier_projet / "programme.json"
 
         self.verrou_json = RLock()
 

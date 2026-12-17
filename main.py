@@ -3,6 +3,7 @@ from json_management import JsonManager
 import json
 from serveur import Serveur
 import argparse
+from threading import Thread
 
 def main():
     # argument manager
@@ -15,17 +16,18 @@ def main():
     demon = com.Demon()
     demon.start()
     serveur = Serveur(args.mode)
-    serveur.demarrer()
+    thread_serveur = Thread(
+        target=serveur.demarrer,
+        daemon=True
+    )
+    thread_serveur.start()
     etat = file.lire_etat_utilisateur(com.liste_utilisateur.option_active)
     com.liste_etat.forcer_option(etat)
     # écrire liste des pièces dans HA
     liste_piece = com.liste_pieces()
     liste_noms_pieces = [piece["name"] for piece in liste_piece]
     json_pieces = json.dumps(liste_noms_pieces, ensure_ascii=False)
-    print(com.lire_entitee_texte("input_text.liste_pieces"))
     com.ecris_entitee_texte("input_text.liste_pieces",str(json_pieces))
-    print()
-    print(com.lire_entitee_texte("input_text.liste_pieces"))
     while True:
         utilisateur = com.liste_utilisateur.option_active
         if demon.new_utilisateur_actif:
@@ -33,20 +35,14 @@ def main():
             etat = file.lire_etat_utilisateur(utilisateur)
             com.liste_etat.forcer_option(etat)
             demon.new_utilisateur_actif = False
-            print(utilisateur, etat)
         if demon.new_etat_actif:
             # ecris dans le json le nouvelle état donné par home assistant
             etat = com.liste_etat.option_active
             file.ecrire_etat_utilisateur(utilisateur, etat)
             demon.new_etat_actif = False
-            print(utilisateur, etat)
         if demon.new_jour_actif:
             # met l'affichage à jour avec le nouveau jour
-            print(com.liste_jour.option_active)
             demon.new_jour_actif = False
-        if com.nouveau_programme:
-            print("nouveau programme")
-            demon.serveur.nouveau_programme = False
 
         
 

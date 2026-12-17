@@ -176,7 +176,6 @@ HA_URL = None
 liste_utilisateur = None
 liste_etat = None
 liste_jour = None
-nouveau_programme = None
 
 
 def initialiser(mode: str) -> None:
