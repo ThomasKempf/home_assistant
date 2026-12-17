@@ -2,8 +2,15 @@ import home_assistant_com as com
 from json_management import JsonManager
 import json
 from serveur import Serveur
+import argparse
 
 def main():
+    # argument manager
+    parser = argparse.ArgumentParser(description="Synchronisation Home Assistant")
+    parser.add_argument("mode", choices=["W", "L"], help="Mode de démarrage : W ou L")
+    args = parser.parse_args()
+    com.initialiser(args.mode)   # configure URL/token + crée les listes
+    #
     file = JsonManager()
     demon = com.Demon()
     demon.start()

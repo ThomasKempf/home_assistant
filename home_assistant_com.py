@@ -6,13 +6,14 @@ import json
 import threading
 import time
 
-HA_URL = "http://192.168.1.17:8124"
-#HA_URL = "http://82.232.145.220:18123"
+HA_URL_L = "http://192.168.1.17:8124"
+HA_URL_W = "http://82.232.145.220:18123"
 
 # Jeton d'accès longue durée
 TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiI4YzAzYmQ1YzAwMDU0NWEzYmJmOTE2NDE1Y2YxZWZjYiIsImlhdCI6MTc5NjkwNzk3OSwiZXhwIjoyMTEyMjY3OTc5fQ.bX34GN7eq_2uYNZhavj7tZZpVo1bjXouF9Z1hpgCTt0"
 # Entité à lire
 list_utilisateur = "input_select.utilisateur"
+
 headers = {
     "Authorization": f"Bearer {TOKEN}",
     "Content-Type": "application/json"
@@ -167,14 +168,30 @@ def ecris_entitee_texte(nom: str, text: str) -> None:
 
 """
 
-Varaible globale pour main
+Variables globales pour main
 
 """
 
-liste_utilisateur = Liste_deroulante("utilisateur")
-liste_etat = Liste_deroulante("etat")
-liste_jour = Liste_deroulante("jour")
+HA_URL = None
+liste_utilisateur = None
+liste_etat = None
+liste_jour = None
 nouveau_programme = None
+
+
+def initialiser(mode: str) -> None:
+    """Configure l'URL/le token puis crée les listes déroulantes.
+    À appeler AVANT toute autre utilisation du module."""
+    global HA_URL
+    global liste_utilisateur, liste_etat, liste_jour
+    if mode == "W":
+        HA_URL = HA_URL_W
+    elif mode == "L":
+        HA_URL = HA_URL_L
+    # maintenant que HA_URL est bon, on peut créer les listes
+    liste_utilisateur = Liste_deroulante("utilisateur")
+    liste_etat = Liste_deroulante("etat")
+    liste_jour = Liste_deroulante("jour")
 
 """
 
