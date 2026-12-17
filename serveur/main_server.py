@@ -1,59 +1,34 @@
+from pathlib import Path
+from threading import RLock
 
 from flask import Flask
-from pathlib import Path
 
 from .fichiers import GestionFichiers
-from .generation_html import GenerationHTML
 from .routes import GestionRoutes
 
 
-class Serveur(
-    GestionFichiers,
-    GenerationHTML,
-    GestionRoutes
-):
+class Serveur(GestionFichiers, GestionRoutes):
 
     def __init__(self):
+        self.dossier_application = Path(__file__).resolve().parent
+        self.dossier_projet = self.dossier_application.parent
+        self.dossier_templates = self.dossier_application / "templates"
 
-        self.app = Flask(__name__)
+        # Les fichiers JSON sont à la racine, au même niveau que main.py.
+        self.fichier_maison = self.dossier_projet / "home_assistant.json"
+        self.fichier_programme = self.dossier_projet / "programme.json"
 
-        # ==================================================
-        # CHEMINS DES FICHIERS
-        # ==================================================
+        self.verrou_json = RLock()
 
-        self.dossier_application = Path(__file__).parent
-
-        self.dossier_templates = (
-            self.dossier_application / "templates"
+        self.app = Flask(
+            __name__,
+            template_folder=str(self.dossier_templates)
         )
-
-        self.fichier_html = (
-            self.dossier_templates / "programme.html"
-        )
-
-        self.fichier_maison = (
-            self.dossier_application / "home_assistant.json"
-        )
-
-        self.fichier_programme = (
-            self.dossier_application / "programme.json"
-        )
-
-        # ==================================================
-        # INITIALISATION
-        # ==================================================
 
         self.verifier_fichiers()
-
-        self._generer_html()
         self._configurer_routes()
 
-    # ==================================================
-    # DEMARRAGE
-    # ==================================================
-
     def demarrer(self):
-
         print("====================================")
         print("SERVEUR FLASK")
         print("====================================")

@@ -1,11 +1,421 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nouvelle interface</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programmation chauffage</title>
+<style>
+:root { color-scheme: dark; --fond:#17191f; --carte:#242832; --carte2:#2e3440; --accent:#45b4e8; --texte:#f3f5f7; --muted:#aab2bf; --danger:#d9534f; }
+* { box-sizing:border-box; }
+body { margin:0; padding:24px 14px 50px; background:var(--fond); color:var(--texte); font-family:system-ui,Arial,sans-serif; }
+main { max-width:900px; margin:auto; }
+h1 { text-align:center; margin:4px 0 24px; }
+h2 { font-size:1.15rem; margin:0 0 14px; }
+.panel { background:var(--carte); border:1px solid #3a414e; border-radius:14px; padding:18px; margin-bottom:18px; }
+.selectors { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.field { display:flex; flex-direction:column; gap:7px; }
+label { color:var(--muted); font-size:.92rem; }
+select,input,button { font:inherit; border-radius:9px; }
+select,input[type="text"],input[type="time"],input[type="number"] { width:100%; min-height:44px; padding:9px 11px; color:var(--texte); background:#171b22; border:1px solid #4a5362; }
+button { border:0; padding:11px 15px; cursor:pointer; font-weight:600; }
+button:disabled { opacity:.5; cursor:not-allowed; }
+.primary { background:var(--accent); color:#07131a; }
+.secondary { background:#485364; color:white; }
+.danger { background:var(--danger); color:white; }
+.topline { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
+.event-list { display:grid; gap:12px; }
+.event { background:var(--carte2); border:1px solid #414a59; border-radius:12px; padding:15px; }
+.event-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.event-name { font-size:1.08rem; font-weight:700; overflow-wrap:anywhere; }
+.time { color:#8ed8fa; font-weight:700; white-space:nowrap; }
+.room-list { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.room-chip { background:#1b222c; border-radius:8px; padding:7px 10px; color:#dce4ed; font-size:.9rem; }
+.actions { display:flex; gap:8px; margin-top:14px; }
+.actions button { flex:1; }
+.empty,.hint { color:var(--muted); text-align:center; padding:22px 10px; }
+#message { min-height:22px; color:#ffcf70; margin:8px 0; }
+.overlay { position:fixed; inset:0; z-index:5; display:none; align-items:center; justify-content:center; padding:14px; background:#000b; }
+.overlay.open { display:flex; }
+.dialog { width:min(620px,100%); max-height:92vh; overflow:auto; background:var(--carte); border:1px solid #505969; border-radius:16px; padding:20px; }
+.dialog-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
+.dialog-head h2 { margin:0; }
+.close { background:transparent; color:white; font-size:1.5rem; padding:2px 8px; }
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.days { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:8px; }
+.day-option,.room-option { display:flex; align-items:center; gap:9px; background:#1a1f27; padding:10px; border-radius:9px; color:var(--texte); }
+.day-option input,.room-option input[type="checkbox"] { width:18px; height:18px; accent-color:var(--accent); }
+.rooms { display:grid; gap:8px; margin-top:8px; }
+.room-option { justify-content:space-between; flex-wrap:wrap; }
+.room-label { display:flex; align-items:center; gap:9px; flex:1; }
+.room-option input[type="number"] { width:105px; min-height:38px; }
+.dialog-actions { display:flex; gap:10px; margin-top:18px; }
+.dialog-actions button { flex:1; }
+.hidden { display:none !important; }
+@media(max-width:650px) {
+  .selectors { grid-template-columns:1fr; }
+  .topline { align-items:stretch; flex-direction:column; }
+  .topline button { width:100%; }
+  .event-head { flex-direction:column; }
+  .form-grid { grid-template-columns:1fr; }
+  .days { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+</style>
 </head>
 <body>
-    Hello
+<main>
+  <h1>Programmation du chauffage</h1>
+
+  <section class="panel">
+    <h2>1. Choisir le contexte</h2>
+    <div class="selectors">
+      <div class="field">
+        <label for="utilisateur">Utilisateur</label>
+        <select id="utilisateur"></select>
+      </div>
+      <div class="field">
+        <label for="etat">État</label>
+        <select id="etat">
+          <option value="present">Présent</option>
+          <option value="travail">Travail</option>
+        </select>
+      </div>
+      <div class="field" id="jour-conteneur">
+        <label for="jour">Jour de la semaine</label>
+        <select id="jour">
+          <option value="0">Lundi</option><option value="1">Mardi</option>
+          <option value="2">Mercredi</option><option value="3">Jeudi</option>
+          <option value="4">Vendredi</option><option value="5">Samedi</option>
+          <option value="6">Dimanche</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="topline">
+      <h2>2. Événements programmés</h2>
+      <button class="primary" id="ajouter">＋ Ajouter un événement</button>
+    </div>
+    <div id="message" role="status"></div>
+    <div id="evenements" class="event-list"><div class="empty">Chargement…</div></div>
+  </section>
+</main>
+
+<div class="overlay" id="fenetre" aria-hidden="true">
+  <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="titre-fenetre">
+    <div class="dialog-head">
+      <h2 id="titre-fenetre">Nouvel événement</h2>
+      <button class="close" id="fermer" type="button" aria-label="Fermer">×</button>
+    </div>
+    <form id="form-evenement">
+      <div class="field">
+        <label for="nom">Nom de l'événement</label>
+        <input id="nom" type="text" maxlength="80" required placeholder="Ex. Réveil">
+      </div>
+      <div id="jours-section" class="field" style="margin-top:14px">
+        <label>Jours actifs</label>
+        <div class="days" id="jours">
+          <label class="day-option"><input type="checkbox" value="0" checked> Lundi</label>
+          <label class="day-option"><input type="checkbox" value="1" checked> Mardi</label>
+          <label class="day-option"><input type="checkbox" value="2" checked> Mercredi</label>
+          <label class="day-option"><input type="checkbox" value="3" checked> Jeudi</label>
+          <label class="day-option"><input type="checkbox" value="4" checked> Vendredi</label>
+          <label class="day-option"><input type="checkbox" value="5" checked> Samedi</label>
+          <label class="day-option"><input type="checkbox" value="6" checked> Dimanche</label>
+        </div>
+      </div>
+      <div class="form-grid" style="margin-top:14px">
+        <div class="field"><label for="debut">Début</label><input id="debut" type="time" required></div>
+        <div class="field"><label for="fin">Fin</label><input id="fin" type="time" required></div>
+      </div>
+      <div class="field" style="margin-top:16px">
+        <label>Pièces et températures de consigne (°C)</label>
+        <div class="rooms" id="pieces"></div>
+      </div>
+      <div class="dialog-actions">
+        <button class="secondary" type="button" id="annuler">Annuler</button>
+        <button class="primary" type="submit" id="enregistrer">Enregistrer</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const joursNoms = ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
+let configuration = { utilisateurs: [], pieces: [] };
+let modeFenetre = "creation";
+let evenementEnCours = null;
+
+function afficherMessage(texte, erreur=false) {
+  $("message").textContent = texte || "";
+  $("message").style.color = erreur ? "#ff8b85" : "#ffcf70";
+}
+
+async function requete(url, options={}) {
+  const reponse = await fetch(url, {
+    headers: {"Content-Type":"application/json"},
+    ...options
+  });
+  const resultat = await reponse.json();
+  if (!reponse.ok || resultat.success === false) {
+    throw new Error(resultat.message || `Erreur HTTP ${reponse.status}`);
+  }
+  return resultat;
+}
+
+async function chargerConfiguration() {
+  configuration = await requete("/api/config");
+  $("utilisateur").replaceChildren();
+  configuration.utilisateurs.forEach(nom => {
+    const option = document.createElement("option");
+    option.value = nom;
+    option.textContent = nom;
+    $("utilisateur").append(option);
+  });
+  if (!configuration.utilisateurs.length) {
+    afficherMessage("Aucun utilisateur n'est défini dans home_assistant.json.", true);
+    $("ajouter").disabled = true;
+  }
+}
+
+function actualiserContexte() {
+  const travail = $("etat").value === "travail";
+  $("jour-conteneur").classList.toggle("hidden", !travail);
+  chargerEvenements();
+}
+
+async function chargerEvenements() {
+  const conteneur = $("evenements");
+  if (!$("utilisateur").value) {
+    conteneur.innerHTML = '<div class="empty">Aucun utilisateur disponible.</div>';
+    return;
+  }
+  conteneur.innerHTML = '<div class="empty">Chargement…</div>';
+  const params = new URLSearchParams({
+    utilisateur: $("utilisateur").value,
+    etat: $("etat").value,
+    jour: $("jour").value
+  });
+  try {
+    const resultat = await requete(`/api/evenements?${params}`);
+    afficherListe(resultat.evenements);
+  } catch (erreur) {
+    conteneur.textContent = erreur.message;
+    afficherMessage(erreur.message, true);
+  }
+}
+
+function afficherListe(evenements) {
+  const conteneur = $("evenements");
+  conteneur.replaceChildren();
+  if (!evenements.length) {
+    const vide = document.createElement("div");
+    vide.className = "empty";
+    vide.textContent = "Aucun événement actif pour cette sélection.";
+    conteneur.append(vide);
+    return;
+  }
+
+  evenements.forEach(evenement => {
+    const carte = document.createElement("article");
+    carte.className = "event";
+
+    const entete = document.createElement("div");
+    entete.className = "event-head";
+    const nom = document.createElement("div");
+    nom.className = "event-name";
+    nom.textContent = evenement.nom || evenement.cle;
+    const horaire = document.createElement("div");
+    horaire.className = "time";
+    horaire.textContent = `${evenement.debut || "—"} → ${evenement.fin || "—"}`;
+    entete.append(nom, horaire);
+    carte.append(entete);
+
+    const pieces = document.createElement("div");
+    pieces.className = "room-list";
+    Object.entries(evenement.pieces || {}).forEach(([id, temperature]) => {
+      const piece = configuration.pieces.find(item => item.id === id);
+      const etiquette = document.createElement("span");
+      etiquette.className = "room-chip";
+      etiquette.textContent = `${piece ? piece.nom : id} : ${temperature} °C`;
+      pieces.append(etiquette);
+    });
+    carte.append(pieces);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const modifier = document.createElement("button");
+    modifier.className = "secondary";
+    modifier.textContent = "Modifier";
+    modifier.addEventListener("click", () => ouvrirFenetre("modification", evenement));
+    const supprimer = document.createElement("button");
+    supprimer.className = "danger";
+    supprimer.textContent = "Supprimer";
+    supprimer.addEventListener("click", () => supprimerEvenement(evenement.cle));
+    actions.append(modifier, supprimer);
+    carte.append(actions);
+    conteneur.append(carte);
+  });
+}
+
+function construireListePieces(piecesExistantes={}) {
+  const conteneur = $("pieces");
+  conteneur.replaceChildren();
+  configuration.pieces.forEach(piece => {
+    const ligne = document.createElement("div");
+    ligne.className = "room-option";
+
+    const label = document.createElement("label");
+    label.className = "room-label";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.dataset.roomId = piece.id;
+    checkbox.checked = Object.prototype.hasOwnProperty.call(piecesExistantes, piece.id);
+    const nom = document.createElement("span");
+    nom.textContent = piece.nom;
+    label.append(checkbox, nom);
+
+    const temperature = document.createElement("input");
+    temperature.type = "number";
+    temperature.min = "5";
+    temperature.max = "30";
+    temperature.step = "0.5";
+    temperature.value = piecesExistantes[piece.id] ?? 19;
+    temperature.dataset.temperatureFor = piece.id;
+    temperature.disabled = !checkbox.checked;
+    checkbox.addEventListener("change", () => {
+      temperature.disabled = !checkbox.checked;
+    });
+    ligne.append(label, temperature);
+    conteneur.append(ligne);
+  });
+}
+
+function ouvrirFenetre(mode, evenement=null) {
+  modeFenetre = mode;
+  evenementEnCours = evenement;
+  $("titre-fenetre").textContent = mode === "creation" ? "Nouvel événement" : "Modifier l'événement";
+  $("nom").value = evenement?.nom || evenement?.cle || "";
+  $("debut").value = evenement?.debut || "08:00";
+  $("fin").value = evenement?.fin || "20:00";
+  $("jours-section").classList.toggle("hidden", $("etat").value !== "travail");
+
+  const jours = evenement?.jour || [1,1,1,1,1,1,1];
+  document.querySelectorAll("#jours input").forEach(input => {
+    input.checked = Boolean(jours[Number(input.value)]);
+  });
+  construireListePieces(evenement?.pieces || {});
+
+  $("fenetre").classList.add("open");
+  $("fenetre").setAttribute("aria-hidden", "false");
+  $("nom").focus();
+}
+
+function fermerFenetre() {
+  $("fenetre").classList.remove("open");
+  $("fenetre").setAttribute("aria-hidden", "true");
+  evenementEnCours = null;
+}
+
+function collecterEvenement() {
+  const pieces = {};
+  document.querySelectorAll("#pieces .room-option").forEach(ligne => {
+    const checkbox = ligne.querySelector('input[type="checkbox"]');
+    if (!checkbox.checked) return;
+    const temperature = Number(ligne.querySelector('input[type="number"]').value);
+    if (!Number.isFinite(temperature) || temperature < 5 || temperature > 30) {
+      throw new Error(`Température invalide pour ${checkbox.dataset.roomId} (plage : 5 à 30 °C).`);
+    }
+    pieces[checkbox.dataset.roomId] = temperature;
+  });
+
+  const jour = $("etat").value === "travail"
+    ? Array.from({length:7}, (_, index) =>
+        $("jours").querySelector(`input[value="${index}"]`).checked ? 1 : 0)
+    : [1,1,1,1,1,1,1];
+
+  return {
+    utilisateur: $("utilisateur").value,
+    etat: $("etat").value,
+    nom: $("nom").value.trim(),
+    debut: $("debut").value,
+    fin: $("fin").value,
+    jour,
+    pieces
+  };
+}
+
+$("form-evenement").addEventListener("submit", async event => {
+  event.preventDefault();
+  try {
+    const donnees = collecterEvenement();
+    if (!donnees.nom) throw new Error("Saisissez un nom.");
+    if (!donnees.debut || !donnees.fin || donnees.debut >= donnees.fin) {
+      throw new Error("L'heure de fin doit être après l'heure de début.");
+    }
+    if (!Object.keys(donnees.pieces).length) throw new Error("Sélectionnez au moins une pièce.");
+    if (donnees.etat === "travail" && !donnees.jour.some(Boolean)) {
+      throw new Error("Sélectionnez au moins un jour actif.");
+    }
+    if (modeFenetre === "modification") {
+      donnees.ancien_nom = evenementEnCours.cle;
+    }
+
+    $("enregistrer").disabled = true;
+    const resultat = await requete("/api/evenements", {
+      method: modeFenetre === "creation" ? "POST" : "PUT",
+      body: JSON.stringify(donnees)
+    });
+    fermerFenetre();
+    afficherMessage(resultat.message);
+    await chargerEvenements();
+  } catch (erreur) {
+    afficherMessage(erreur.message, true);
+    alert(erreur.message);
+  } finally {
+    $("enregistrer").disabled = false;
+  }
+});
+
+async function supprimerEvenement(nom) {
+  if (!confirm(`Supprimer définitivement l'événement « ${nom} » ?`)) return;
+  try {
+    const resultat = await requete("/api/evenements", {
+      method: "DELETE",
+      body: JSON.stringify({
+        utilisateur: $("utilisateur").value,
+        etat: $("etat").value,
+        nom
+      })
+    });
+    afficherMessage(resultat.message);
+    await chargerEvenements();
+  } catch (erreur) {
+    afficherMessage(erreur.message, true);
+    alert(erreur.message);
+  }
+}
+
+$("utilisateur").addEventListener("change", chargerEvenements);
+$("etat").addEventListener("change", actualiserContexte);
+$("jour").addEventListener("change", chargerEvenements);
+$("ajouter").addEventListener("click", () => ouvrirFenetre("creation"));
+$("fermer").addEventListener("click", fermerFenetre);
+$("annuler").addEventListener("click", fermerFenetre);
+$("fenetre").addEventListener("click", event => {
+  if (event.target === $("fenetre")) fermerFenetre();
+});
+
+(async function initialiser() {
+  try {
+    await chargerConfiguration();
+    actualiserContexte();
+  } catch (erreur) {
+    afficherMessage(erreur.message, true);
+    $("evenements").textContent = erreur.message;
+  }
+})();
+</script>
 </body>
 </html>

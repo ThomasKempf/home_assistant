@@ -1,12 +1,14 @@
 import home_assistant_com as com
 from json_management import JsonManager
-import time
 import json
+from serveur import Serveur
 
 def main():
     file = JsonManager()
     demon = com.Demon()
     demon.start()
+    serveur = Serveur()
+    serveur.demarrer()
     etat = file.lire_etat_utilisateur(com.liste_utilisateur.option_active)
     com.liste_etat.forcer_option(etat)
     # écrire liste des pièces dans HA

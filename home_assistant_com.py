@@ -5,11 +5,10 @@ import websocket
 import json
 import threading
 import time
-from serveur import Serveur
 
-HA_URL = "http://192.168.1.17:8124"
+#HA_URL = "http://192.168.1.17:8124"
+HA_URL = "http://82.232.145.220:18123"
 
-#HA_URL = "http://82.232.145.220:18123"
 # Jeton d'accès longue durée
 TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiI4YzAzYmQ1YzAwMDU0NWEzYmJmOTE2NDE1Y2YxZWZjYiIsImlhdCI6MTc5NjkwNzk3OSwiZXhwIjoyMTEyMjY3OTc5fQ.bX34GN7eq_2uYNZhavj7tZZpVo1bjXouF9Z1hpgCTt0"
 # Entité à lire
@@ -189,8 +188,6 @@ class Demon(threading.Thread):
         self.new_utilisateur_actif = False
         self.new_etat_actif = False
         self.new_jour_actif = False
-        self.serveur = Serveur()
-        self.serveur.demarrer()
 
     def run(self):
         while True:
