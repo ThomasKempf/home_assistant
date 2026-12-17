@@ -24,7 +24,10 @@ class Serveur(GestionFichiers, GestionRoutes):
             __name__,
             template_folder=str(self.dossier_templates)
         )
-
+        print("Dossier application :", self.dossier_application)
+        print("Dossier projet :", self.dossier_projet)
+        print("Fichier JSON :", self.fichier_maison)
+        print("JSON existe :", self.fichier_maison.exists())
         self.verifier_fichiers()
         self._configurer_routes()
 
