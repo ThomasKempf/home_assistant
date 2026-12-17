@@ -15,6 +15,8 @@
     --texte: #f3f5f7;
     --muted: #aab2bf;
     --accent: #45b4e8;
+    --actif: #354c40;
+    --actif-bordure: #65c58b;
 }
 
 * {
@@ -42,8 +44,48 @@ h1 {
 .subtitle {
     text-align: center;
     color: var(--muted);
-    margin-bottom: 25px;
+    margin-bottom: 20px;
 }
+
+/* Navigation des jours */
+
+.day-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 28px;
+}
+
+.day-navigation button {
+    width: 42px;
+    height: 42px;
+    border: 1px solid #414a59;
+    border-radius: 10px;
+    background: var(--carte2);
+    color: var(--texte);
+    font-size: 1.5rem;
+    cursor: pointer;
+}
+
+.day-navigation button:hover:not(:disabled) {
+    background: #414a59;
+}
+
+.day-navigation button:disabled {
+    opacity: .25;
+    cursor: not-allowed;
+}
+
+#jour-affiche {
+    min-width: 130px;
+    text-align: center;
+    font-size: 1.2rem;
+    font-weight: 700;
+    text-transform: capitalize;
+}
+
+/* Pièces */
 
 .room-card {
     background: var(--carte);
@@ -53,10 +95,35 @@ h1 {
     margin-bottom: 18px;
 }
 
+.room-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
 .room-title {
     font-size: 1.3rem;
     font-weight: 700;
-    margin-bottom: 20px;
+}
+
+.room-current-setpoint {
+    font-size: .95rem;
+    font-weight: 700;
+    color: #8ed8fa;
+    background: #263b49;
+    border: 1px solid #3d657c;
+    border-radius: 8px;
+    padding: 8px 12px;
+    white-space: nowrap;
+}
+
+.room-current-setpoint.inactive {
+    color: var(--muted);
+    background: var(--carte2);
+    border-color: #414a59;
 }
 
 .section-title {
@@ -65,9 +132,11 @@ h1 {
     margin-bottom: 12px;
 }
 
+/* Barre horaire */
+
 .timeline {
     position: relative;
-    height: 30px;
+    height: 34px;
     background: #414956;
     border-radius: 7px;
     overflow: hidden;
@@ -84,6 +153,30 @@ h1 {
     filter: brightness(1.2);
 }
 
+/* Indicateur de l'heure actuelle */
+
+.current-time {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    background: #ffffff;
+    z-index: 5;
+    pointer-events: none;
+    box-shadow: 0 0 5px #000;
+}
+
+.current-time::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: white;
+}
+
 .hours {
     display: flex;
     justify-content: space-between;
@@ -91,6 +184,8 @@ h1 {
     font-size: .75rem;
     margin-top: 7px;
 }
+
+/* Chronologie */
 
 .events {
     display: grid;
@@ -106,6 +201,12 @@ h1 {
     border: 1px solid #414a59;
     border-radius: 10px;
     overflow: hidden;
+    transition: background .2s, border-color .2s;
+}
+
+.event-active {
+    background: var(--actif);
+    border-color: var(--actif-bordure);
 }
 
 .event-color {
@@ -137,6 +238,10 @@ h1 {
     white-space: nowrap;
 }
 
+.event-active .event-temperature {
+    color: #a5f0bc;
+}
+
 .event-details {
     display: flex;
     flex-wrap: wrap;
@@ -144,6 +249,19 @@ h1 {
     margin-top: 6px;
     font-size: .84rem;
     color: var(--muted);
+}
+
+.event-status {
+    color: #a5f0bc;
+    font-weight: 700;
+}
+
+/* Pièce sans événement */
+
+.no-events {
+    color: var(--muted);
+    font-style: italic;
+    padding: 12px 0 2px;
 }
 
 .empty {
@@ -163,10 +281,22 @@ h1 {
         padding: 14px;
     }
 
+    .room-header {
+        align-items: flex-start;
+    }
+
+    .room-current-setpoint {
+        font-size: .85rem;
+    }
+
     .event-head {
         align-items: flex-start;
         flex-direction: column;
         gap: 4px;
+    }
+
+    .day-navigation {
+        gap: 14px;
     }
 }
 </style>
@@ -176,7 +306,30 @@ h1 {
 <main>
 
     <h1>Vue globale du chauffage</h1>
-    <div class="subtitle" id="date"></div>
+
+    <div class="subtitle">
+        Planning de chauffage de la maison
+    </div>
+
+    <div class="day-navigation">
+
+        <button
+            id="jour-precedent"
+            type="button"
+            aria-label="Jour précédent"
+            onclick="changerJour(-1)"
+        >‹</button>
+
+        <div id="jour-affiche">Chargement...</div>
+
+        <button
+            id="jour-suivant"
+            type="button"
+            aria-label="Jour suivant"
+            onclick="changerJour(1)"
+        >›</button>
+
+    </div>
 
     <div id="planning">
         <div class="empty">Chargement du planning...</div>
@@ -189,12 +342,69 @@ const $ = id => document.getElementById(id);
 
 const API_BASE = "{{ '/flask' if config.MODE == 'L' else '' }}";
 
+// 0 = aujourd'hui, 1 = demain, ... 6 = dans six jours.
+let decalageJour = 0;
+
+let piecesAffichees = [];
+
+let dateLocale = obtenirCleDate();
+
 const jours = [
-    "Dimanche", "Lundi", "Mardi", "Mercredi",
-    "Jeudi", "Vendredi", "Samedi"
+    "dimanche",
+    "lundi",
+    "mardi",
+    "mercredi",
+    "jeudi",
+    "vendredi",
+    "samedi"
 ];
 
-// Convertit les minutes depuis minuit en HH:MM.
+// Clé de date locale pour détecter le passage à minuit.
+function obtenirCleDate() {
+    const date = new Date();
+
+    return [
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+    ].join("-");
+}
+
+// Jour de la semaine correspondant au décalage.
+// IMPORTANT : conversion au format Python.
+// Lundi = 0, Mardi = 1, ..., Dimanche = 6.
+function obtenirJour() {
+    const date = new Date();
+    date.setDate(date.getDate() + decalageJour);
+
+    return (date.getDay() + 6) % 7;
+}
+
+function afficherJour() {
+    const date = new Date();
+    date.setDate(date.getDate() + decalageJour);
+
+    // L'affichage conserve le format JavaScript :
+    // Dimanche = 0, Lundi = 1, etc.
+    $("jour-affiche").textContent = jours[date.getDay()];
+
+    $("jour-precedent").disabled = decalageJour <= 0;
+    $("jour-suivant").disabled = decalageJour >= 6;
+}
+
+function changerJour(decalage) {
+    const nouveauDecalage = decalageJour + decalage;
+
+    if (nouveauDecalage < 0 || nouveauDecalage > 6) {
+        return;
+    }
+
+    decalageJour = nouveauDecalage;
+
+    afficherJour();
+    chargerPlanning();
+}
+
 function heure(minutes) {
     const valeur = Number(minutes);
 
@@ -227,25 +437,111 @@ function creerElement(tag, classe, texte) {
     return element;
 }
 
-function afficherDate() {
+function obtenirMinutesActuelles() {
     const maintenant = new Date();
 
-    $("date").textContent =
-        maintenant.toLocaleDateString("fr-FR", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            year: "numeric"
-        });
+    return maintenant.getHours() * 60 +
+           maintenant.getMinutes();
 }
 
-// La chronologie reçoit maintenant les segments gagnants,
-// et non les événements d'origine.
+function estAujourdhui() {
+    return decalageJour === 0;
+}
+
+/*
+ * Recherche le segment correspondant à l'heure actuelle.
+ */
+function obtenirSegmentActuel(segments) {
+    if (!estAujourdhui()) {
+        return null;
+    }
+
+    const minutes = obtenirMinutesActuelles();
+
+    return (segments || []).find(segment => {
+        const debut = Number(segment.debut);
+        const fin = Number(segment.fin);
+
+        return minutes >= debut && minutes < fin;
+    }) || null;
+}
+
+/*
+ * Mise à jour de la consigne affichée à droite du nom
+ * de chaque pièce.
+ */
+function actualiserConsignesPieces() {
+    document.querySelectorAll(".room-card").forEach(carte => {
+        const segments = JSON.parse(
+            carte.dataset.segments || "[]"
+        );
+
+        const affichage = carte.querySelector(
+            ".room-current-setpoint"
+        );
+
+        if (!affichage) {
+            return;
+        }
+
+        const segment = obtenirSegmentActuel(segments);
+
+        if (segment) {
+            affichage.textContent =
+                "Consigne actuelle : " +
+                temperature(segment.temperature);
+
+            affichage.classList.toggle(
+                "inactive",
+                segment.etat === "inactif"
+            );
+
+        } else {
+            affichage.textContent =
+                "Consigne actuelle : -- °C";
+
+            affichage.classList.add("inactive");
+        }
+    });
+}
+
+/* Chronologie des événements */
+
 function creerChronologie(segments) {
     const conteneur = creerElement("div", "events");
 
+    if (!segments || segments.length === 0) {
+        conteneur.append(
+            creerElement(
+                "div",
+                "no-events",
+                "Aucun événement programmé pour cette pièce."
+            )
+        );
+
+        return conteneur;
+    }
+
+    const minutesActuelles = obtenirMinutesActuelles();
+
     segments.forEach(segment => {
-        const ligne = creerElement("div", "event");
+        const debut = Number(segment.debut);
+        const fin = Number(segment.fin);
+
+        const actif =
+            estAujourdhui() &&
+            segment.etat !== "inactif" &&
+            minutesActuelles >= debut &&
+            minutesActuelles < fin;
+
+        const ligne = creerElement(
+            "div",
+            actif ? "event event-active" : "event"
+        );
+
+        ligne.dataset.debut = debut;
+        ligne.dataset.fin = fin;
+        ligne.dataset.etat = segment.etat;
 
         const couleur = creerElement("div", "event-color");
         couleur.style.backgroundColor = segment.couleur;
@@ -274,21 +570,37 @@ function creerChronologie(segments) {
             creerElement(
                 "span",
                 "",
-                `${heure(segment.debut)} → ${heure(segment.fin)}`
-            ),
-            creerElement(
-                "span",
-                "",
-                segment.utilisateur
-            ),
-            creerElement(
-                "span",
-                "",
-                segment.etat === "present" ? "Présent" :
-                segment.etat === "travail" ? "Travail" :
-                segment.etat
+                `${heure(debut)} → ${heure(fin)}`
             )
         );
+
+        if (segment.utilisateur) {
+            details.append(
+                creerElement("span", "", segment.utilisateur)
+            );
+        }
+
+        if (segment.etat !== "inactif") {
+            details.append(
+                creerElement(
+                    "span",
+                    "",
+                    segment.etat === "present" ? "Présent" :
+                    segment.etat === "travail" ? "Travail" :
+                    segment.etat
+                )
+            );
+        }
+
+        if (actif) {
+            details.append(
+                creerElement(
+                    "span",
+                    "event-status",
+                    "● En cours"
+                )
+            );
+        }
 
         contenu.append(entete, details);
         ligne.append(couleur, contenu);
@@ -298,27 +610,40 @@ function creerChronologie(segments) {
     return conteneur;
 }
 
+/* Barre horaire */
+
 function creerBarre(segments) {
     const conteneur = creerElement("div", "timeline");
 
-    segments.forEach(segment => {
-        const bloc = creerElement("div", "segment");
+    if (segments) {
+        segments.forEach(segment => {
+            const bloc = creerElement("div", "segment");
 
-        const gauche = (segment.debut / 1440) * 100;
-        const largeur = (
-            (segment.fin - segment.debut) / 1440
-        ) * 100;
+            const debut = Number(segment.debut);
+            const fin = Number(segment.fin);
 
-        bloc.style.left = `${gauche}%`;
-        bloc.style.width = `${largeur}%`;
-        bloc.style.backgroundColor = segment.couleur;
+            const gauche = (debut / 1440) * 100;
+            const largeur = ((fin - debut) / 1440) * 100;
 
-        bloc.title =
-            `${heure(segment.debut)} – ${heure(segment.fin)} : ` +
-            temperature(segment.temperature);
+            bloc.style.left = `${gauche}%`;
+            bloc.style.width = `${largeur}%`;
+            bloc.style.backgroundColor = segment.couleur;
 
-        conteneur.append(bloc);
-    });
+            bloc.title =
+                `${heure(debut)} – ${heure(fin)} : ` +
+                temperature(segment.temperature);
+
+            conteneur.append(bloc);
+        });
+    }
+
+    if (estAujourdhui()) {
+        const indicateur = creerElement("div", "current-time");
+
+        indicateur.dataset.currentTime = "true";
+
+        conteneur.append(indicateur);
+    }
 
     return conteneur;
 }
@@ -334,50 +659,127 @@ function creerAxeHoraire() {
     return axe;
 }
 
+/* Affichage des pièces */
+
 function afficherPieces(pieces) {
     const conteneur = $("planning");
+
     conteneur.replaceChildren();
 
-    if (!pieces.length) {
+    if (!pieces || !pieces.length) {
         conteneur.append(
             creerElement(
                 "div",
                 "empty",
-                "Aucun événement de chauffage programmé aujourd'hui."
+                "Aucune pièce trouvée."
             )
         );
+
         return;
     }
 
     pieces.forEach(piece => {
         const carte = creerElement("section", "room-card");
 
-        carte.append(
+        const segments = piece.segments || [];
+
+        carte.dataset.segments = JSON.stringify(segments);
+
+        const entete = creerElement("div", "room-header");
+
+        entete.append(
             creerElement("div", "room-title", piece.nom),
+            creerElement(
+                "div",
+                "room-current-setpoint inactive",
+                "Consigne actuelle : -- °C"
+            )
+        );
+
+        carte.append(
+            entete,
             creerElement(
                 "div",
                 "section-title",
                 "Répartition du chauffage sur 24 heures"
             ),
-            creerBarre(piece.segments),
+            creerBarre(segments),
             creerAxeHoraire(),
             creerElement(
                 "div",
                 "section-title",
                 "Chronologie des événements"
             ),
-            creerChronologie(piece.segments)
+            creerChronologie(segments)
         );
 
         conteneur.append(carte);
     });
+
+    piecesAffichees = pieces;
+
+    actualiserConsignesPieces();
 }
+
+/* Mise à jour locale de l'heure et de l'événement actif */
+
+function actualiserHeureActuelle() {
+    const minutes = obtenirMinutesActuelles();
+
+    document.querySelectorAll("[data-current-time]").forEach(indicateur => {
+        indicateur.style.left = `${(minutes / 1440) * 100}%`;
+    });
+
+    document.querySelectorAll(".event[data-debut]").forEach(ligne => {
+        const debut = Number(ligne.dataset.debut);
+        const fin = Number(ligne.dataset.fin);
+
+        const actif =
+            estAujourdhui() &&
+            ligne.dataset.etat !== "inactif" &&
+            minutes >= debut &&
+            minutes < fin;
+
+        ligne.classList.toggle("event-active", actif);
+
+        const details = ligne.querySelector(".event-details");
+
+        if (!details) {
+            return;
+        }
+
+        let statut = details.querySelector(".event-status");
+
+        if (actif && !statut) {
+            statut = creerElement(
+                "span",
+                "event-status",
+                "● En cours"
+            );
+
+            details.append(statut);
+
+        } else if (!actif && statut) {
+            statut.remove();
+        }
+    });
+
+    actualiserConsignesPieces();
+}
+
+/* Chargement du planning */
 
 async function chargerPlanning() {
     const conteneur = $("planning");
 
+    conteneur.replaceChildren(
+        creerElement("div", "empty", "Chargement du planning...")
+    );
+
     try {
-        const jour = (new Date().getDay() + 6) % 7;
+        // Jour au format Python :
+        // Lundi = 0, Mardi = 1, ..., Dimanche = 6.
+        const jour = obtenirJour();
 
         const reponse = await fetch(
             `${API_BASE}/api/planning?jour=${jour}`
@@ -393,6 +795,8 @@ async function chargerPlanning() {
 
         afficherPieces(resultat.pieces);
 
+        actualiserHeureActuelle();
+
     } catch (erreur) {
         conteneur.replaceChildren(
             creerElement("div", "empty", erreur.message)
@@ -402,20 +806,36 @@ async function chargerPlanning() {
     }
 }
 
-afficherDate();
+/* Initialisation */
 
-// Ouvre une connexion permanente avec Flask.
+afficherJour();
+chargerPlanning();
+
+// Actualisation locale chaque minute.
+// Pas de requête réseau supplémentaire.
+setInterval(() => {
+    actualiserHeureActuelle();
+
+    // Détecter le changement de date à minuit.
+    const nouvelleDate = obtenirCleDate();
+
+    if (nouvelleDate !== dateLocale) {
+        dateLocale = nouvelleDate;
+
+        afficherJour();
+        chargerPlanning();
+    }
+}, 60000);
+
+// Notifications SSE envoyées par Flask.
 const fluxPlanning = new EventSource(
     `${API_BASE}/api/planning/stream`
 );
 
-// Recharge le planning uniquement lorsqu'une notification arrive.
 fluxPlanning.addEventListener("planning", () => {
     chargerPlanning();
 });
 
-// Chargement initial.
-chargerPlanning();
 </script>
 
 </body>

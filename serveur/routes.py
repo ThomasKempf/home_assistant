@@ -148,7 +148,7 @@ class GestionRoutes:
                     noms_pieces[str(piece["id"])] = nom
 
             # --------------------------------------------------
-            # RÉCUPÉRATION DES ÉVÉNEMENTS ACTIFS
+            # RÉCUPÉRATION DES ÉVÉNEMENTS
             # --------------------------------------------------
 
             for utilisateur, personne in data["utilisateur"].items():
@@ -156,17 +156,19 @@ class GestionRoutes:
                 if not isinstance(personne, dict):
                     continue
 
-                # On lit l'état ACTUEL de la personne.
+                # Récupérer l'état actuel de la personne.
                 etat_actuel = personne.get("etat")
 
-                if not isinstance(etat_actuel, str) or not etat_actuel:
+                # Seuls les états présent et travail sont utilisés.
+                # Un utilisateur absent ne participe pas au planning.
+                if etat_actuel not in ("present", "travail"):
                     continue
 
                 racine = self._evenements_en_dictionnaire(
                     personne.get("evenements", {})
                 )
 
-                # On récupère uniquement les événements de cet état.
+                # Récupérer uniquement les événements de l'état actuel.
                 evenements = self._evenements_en_dictionnaire(
                     racine.get(etat_actuel, {})
                 )
@@ -176,17 +178,28 @@ class GestionRoutes:
                     if not isinstance(evenement, dict):
                         continue
 
-                    # Les événements Travail dépendent du jour.
+                    # ------------------------------------------
+                    # FILTRAGE DES JOURS
+                    # ------------------------------------------
+
+                    # Les événements PRESENT sont valables tous les jours.
+                    #
+                    # Les événements TRAVAIL ne sont retenus que
+                    # si le jour sélectionné est coché dans leur planning.
+
                     if etat_actuel == "travail":
 
                         jours = evenement.get("jour", [])
 
-                        if (
-                            not isinstance(jours, list)
-                            or len(jours) != 7
-                            or jours[jour] != 1
+                        if not self._evenement_programme_ce_jour(
+                            jours,
+                            jour
                         ):
                             continue
+
+                    # ------------------------------------------
+                    # HORAIRES
+                    # ------------------------------------------
 
                     debut = evenement.get("debut", "")
                     fin = evenement.get("fin", "")
@@ -274,7 +287,11 @@ class GestionRoutes:
 
             resultat = []
 
-            for id_piece, evenements in planning.items():
+            for id_piece, nom_piece in noms_pieces.items():
+
+                piece = data["maison"][nom_piece]
+
+                evenements = planning.get(id_piece, [])
 
                 evenements.sort(
                     key=lambda e: (
@@ -306,45 +323,77 @@ class GestionRoutes:
                         and e["fin_minutes"] >= fin
                     ]
 
-                    if not actifs:
-                        continue
+                    # ------------------------------------------
+                    # PÉRIODE ACTIVE
+                    # ------------------------------------------
 
-                    # Retenir la température la plus élevée.
-                    # En cas d'égalité, choix déterministe.
-                    gagnant = max(
-                        actifs,
-                        key=lambda e: (
-                            e["temperature"],
-                            e["identifiant"]
+                    if actifs:
+
+                        # Retenir la température la plus élevée.
+                        # En cas d'égalité, choix déterministe.
+                        gagnant = max(
+                            actifs,
+                            key=lambda e: (
+                                e["temperature"],
+                                e["identifiant"]
+                            )
                         )
-                    )
 
-                    segment = {
-                        "debut": debut,
-                        "fin": fin,
-                        "temperature": gagnant["temperature"],
-                        "couleur": gagnant["couleur"],
-                        "identifiant": gagnant["identifiant"],
-                        "nom": gagnant["nom"],
-                        "utilisateur": gagnant["utilisateur"],
-                        "etat": gagnant["etat"]
-                    }
+                        segment = {
+                            "debut": debut,
+                            "fin": fin,
+                            "temperature": gagnant["temperature"],
+                            "couleur": gagnant["couleur"],
+                            "identifiant": gagnant["identifiant"],
+                            "nom": gagnant["nom"],
+                            "utilisateur": gagnant["utilisateur"],
+                            "etat": gagnant["etat"]
+                        }
 
-                    # Fusionner les segments consécutifs
-                    # appartenant au même événement.
+                    # ------------------------------------------
+                    # PÉRIODE INACTIVE
+                    # ------------------------------------------
+
+                    else:
+
+                        try:
+                            temperature_mini = float(
+                                piece.get("consigne_mini", 12)
+                            )
+
+                        except (ValueError, TypeError):
+                            temperature_mini = 12.0
+
+                        segment = {
+                            "debut": debut,
+                            "fin": fin,
+                            "temperature": temperature_mini,
+                            "couleur": "#808080",
+                            "identifiant": "temperature_mini",
+                            "nom": "Température minimale",
+                            "utilisateur": "",
+                            "etat": "inactif"
+                        }
+
+                    # ------------------------------------------
+                    # FUSION DES SEGMENTS CONSÉCUTIFS
+                    # ------------------------------------------
+
                     if (
                         segments
                         and segments[-1]["identifiant"] == segment["identifiant"]
+                        and segments[-1]["temperature"] == segment["temperature"]
                         and segments[-1]["fin"] == segment["debut"]
                     ):
                         segments[-1]["fin"] = segment["fin"]
+
                     else:
                         segments.append(segment)
 
-                # Ne conserver que les pièces avec événements.
+                # Ajouter toutes les pièces, même sans événement.
                 resultat.append({
                     "id": id_piece,
-                    "nom": noms_pieces[id_piece],
+                    "nom": nom_piece,
 
                     "evenements": [
                         {
@@ -434,10 +483,10 @@ class GestionRoutes:
 
                 if etat == "travail":
 
-                    if not isinstance(jours, list) or len(jours) != 7:
-                        continue
-
-                    if jours[jour] != 1:
+                    if not self._evenement_programme_ce_jour(
+                        jours,
+                        jour
+                    ):
                         continue
 
                 element = dict(evenement)
@@ -511,7 +560,6 @@ class GestionRoutes:
 
                 self.sauvegarder_maison(data)
 
-            # Prévenir les pages ouvertes.
             self.actualiser_planning()
 
             return jsonify({
@@ -597,7 +645,6 @@ class GestionRoutes:
 
                 self.sauvegarder_maison(data)
 
-            # Prévenir les pages ouvertes.
             self.actualiser_planning()
 
             return jsonify({
@@ -665,7 +712,6 @@ class GestionRoutes:
 
                 self.sauvegarder_maison(data)
 
-            # Prévenir les pages ouvertes.
             self.actualiser_planning()
 
             return jsonify({
@@ -674,8 +720,47 @@ class GestionRoutes:
             })
 
     # ------------------------------------------------------
-    # METHODES UTILITAIRES
+    # MÉTHODES UTILITAIRES
     # ------------------------------------------------------
+
+    def _evenement_programme_ce_jour(self, jours, jour):
+
+        """
+        Vérifie si un événement est programmé pour le jour demandé.
+
+        Index :
+            Lundi    = 0
+            Mardi    = 1
+            Mercredi = 2
+            Jeudi    = 3
+            Vendredi = 4
+            Samedi   = 5
+            Dimanche = 6
+
+        Accepte les valeurs :
+            1, 0
+            True, False
+            "1", "0"
+            "true", "false"
+        """
+
+        if not isinstance(jours, (list, tuple)):
+            return False
+
+        if len(jours) != 7:
+            return False
+
+        try:
+            valeur = jours[jour]
+        except (IndexError, TypeError):
+            return False
+
+        if isinstance(valeur, str):
+            valeur = valeur.strip().lower()
+
+            return valeur in ("1", "true", "oui", "yes")
+
+        return valeur is True or valeur == 1
 
     def _evenements_en_dictionnaire(self, valeur):
 
