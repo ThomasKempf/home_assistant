@@ -163,17 +163,35 @@ function afficherMessage(texte, erreur=false) {
   $("message").style.color = erreur ? "#ff8b85" : "#ffcf70";
 }
 
-async function requete(url, options={}) {
-  const reponse = await fetch(url, {
-    headers: {"Content-Type":"application/json"},
+
+const API_BASE = "/flask";
+
+async function requete(url, options = {}) {
+  const reponse = await fetch(API_BASE + url, {
+    headers: {"Content-Type": "application/json"},
     ...options
   });
-  const resultat = await reponse.json();
+
+  const texte = await reponse.text();
+
+  let resultat;
+
+  try {
+    resultat = JSON.parse(texte);
+  } catch (erreur) {
+    console.error("Réponse non JSON :", texte);
+    throw new Error(
+      `Le serveur a renvoyé une réponse invalide (HTTP ${reponse.status}).`
+    );
+  }
+
   if (!reponse.ok || resultat.success === false) {
     throw new Error(resultat.message || `Erreur HTTP ${reponse.status}`);
   }
+
   return resultat;
 }
+
 
 async function chargerConfiguration() {
   configuration = await requete("/api/config");
