@@ -1,5 +1,7 @@
+
 from pathlib import Path
-from threading import RLock
+from threading import RLock, Lock
+from queue import Queue
 
 from flask import Flask
 
@@ -9,22 +11,37 @@ from .routes import GestionRoutes
 
 class Serveur(GestionFichiers, GestionRoutes):
 
-    def __init__(self,mode:str):
+    def __init__(self, mode: str):
         self.dossier_application = Path(__file__).resolve().parent
         self.dossier_projet = self.dossier_application.parent
         self.dossier_templates = self.dossier_application / "templates"
-        # Les fichiers JSON sont à la racine, au même niveau que main.py.
         self.fichier_maison = self.dossier_projet / "home_assistant.json"
 
         self.verrou_json = RLock()
+
+        # Gestion des navigateurs connectés en SSE.
+        self.clients_sse = set()
+        self.verrou_sse = Lock()
 
         self.app = Flask(
             __name__,
             template_folder=str(self.dossier_templates)
         )
+
         self.app.config["MODE"] = mode
+
         self.verifier_fichiers()
         self._configurer_routes()
+
+    def actualiser_planning(self):
+        """
+        Signale aux pages maison ouvertes qu'une modification
+        du planning est disponible.
+        """
+
+        with self.verrou_sse:
+            for client in list(self.clients_sse):
+                client.put("actualiser")
 
     def demarrer(self):
         print("====================================")
@@ -32,6 +49,7 @@ class Serveur(GestionFichiers, GestionRoutes):
         print("====================================")
         print("Adresse locale : http://127.0.0.1:5000")
         print("Test           : http://127.0.0.1:5000/test")
+        print("Test           : http://127.0.0.1:5000/maison")
         print("====================================")
 
         self.app.run(

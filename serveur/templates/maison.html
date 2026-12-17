@@ -1,0 +1,411 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vue globale du chauffage</title>
+
+<style>
+:root {
+    color-scheme: dark;
+    --fond: #17191f;
+    --carte: #242832;
+    --carte2: #2e3440;
+    --texte: #f3f5f7;
+    --muted: #aab2bf;
+    --accent: #45b4e8;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 24px 14px 50px;
+    background: var(--fond);
+    color: var(--texte);
+    font-family: system-ui, Arial, sans-serif;
+}
+
+main {
+    max-width: 1100px;
+    margin: auto;
+}
+
+h1 {
+    text-align: center;
+    margin: 4px 0 8px;
+}
+
+.subtitle {
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 25px;
+}
+
+.room-card {
+    background: var(--carte);
+    border: 1px solid #3a414e;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 18px;
+}
+
+.room-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-bottom: 20px;
+}
+
+.section-title {
+    font-size: .95rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+}
+
+.timeline {
+    position: relative;
+    height: 30px;
+    background: #414956;
+    border-radius: 7px;
+    overflow: hidden;
+}
+
+.segment {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-right: 1px solid #17191f;
+}
+
+.segment:hover {
+    filter: brightness(1.2);
+}
+
+.hours {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: .75rem;
+    margin-top: 7px;
+}
+
+.events {
+    display: grid;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.event {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    background: var(--carte2);
+    border: 1px solid #414a59;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.event-color {
+    width: 6px;
+    flex-shrink: 0;
+}
+
+.event-content {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 10px 12px 0;
+}
+
+.event-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.event-name {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.event-temperature {
+    font-weight: 700;
+    color: #8ed8fa;
+    white-space: nowrap;
+}
+
+.event-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 6px;
+    font-size: .84rem;
+    color: var(--muted);
+}
+
+.empty {
+    background: var(--carte);
+    border-radius: 12px;
+    padding: 30px 15px;
+    color: var(--muted);
+    text-align: center;
+}
+
+@media(max-width: 550px) {
+    body {
+        padding: 16px 9px 35px;
+    }
+
+    .room-card {
+        padding: 14px;
+    }
+
+    .event-head {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 4px;
+    }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+    <h1>Vue globale du chauffage</h1>
+    <div class="subtitle" id="date"></div>
+
+    <div id="planning">
+        <div class="empty">Chargement du planning...</div>
+    </div>
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const API_BASE = "{{ '/flask' if config.MODE == 'L' else '' }}";
+
+const jours = [
+    "Dimanche", "Lundi", "Mardi", "Mercredi",
+    "Jeudi", "Vendredi", "Samedi"
+];
+
+function heure(minutes) {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+
+    return String(h).padStart(2, "0") + ":" +
+           String(m).padStart(2, "0");
+}
+
+function temperature(valeur) {
+    return Number(valeur).toLocaleString("fr-FR") + " °C";
+}
+
+function creerElement(tag, classe, texte) {
+    const element = document.createElement(tag);
+
+    if (classe) {
+        element.className = classe;
+    }
+
+    if (texte !== undefined) {
+        element.textContent = texte;
+    }
+
+    return element;
+}
+
+function afficherDate() {
+    const maintenant = new Date();
+
+    $("date").textContent =
+        maintenant.toLocaleDateString("fr-FR", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        });
+}
+
+function creerChronologie(evenements) {
+    const conteneur = creerElement("div", "events");
+
+    evenements.forEach(evenement => {
+        const ligne = creerElement("div", "event");
+
+        const couleur = creerElement("div", "event-color");
+        couleur.style.backgroundColor = evenement.couleur;
+
+        const contenu = creerElement("div", "event-content");
+
+        const entete = creerElement("div", "event-head");
+
+        const nom = creerElement(
+            "div",
+            "event-name",
+            evenement.nom
+        );
+
+        const consigne = creerElement(
+            "div",
+            "event-temperature",
+            temperature(evenement.temperature)
+        );
+
+        entete.append(nom, consigne);
+
+        const details = creerElement("div", "event-details");
+
+        details.append(
+            creerElement(
+                "span",
+                "",
+                `${evenement.debut} → ${evenement.fin}`
+            ),
+            creerElement(
+                "span",
+                "",
+                evenement.utilisateur
+            ),
+            creerElement(
+                "span",
+                "",
+                evenement.etat === "present" ? "Présent" : "Travail"
+            )
+        );
+
+        contenu.append(entete, details);
+        ligne.append(couleur, contenu);
+        conteneur.append(ligne);
+    });
+
+    return conteneur;
+}
+
+function creerBarre(segments) {
+    const conteneur = creerElement("div", "timeline");
+
+    segments.forEach(segment => {
+        const bloc = creerElement("div", "segment");
+
+        const gauche = (segment.debut / 1440) * 100;
+        const largeur = (
+            (segment.fin - segment.debut) / 1440
+        ) * 100;
+
+        bloc.style.left = `${gauche}%`;
+        bloc.style.width = `${largeur}%`;
+        bloc.style.backgroundColor = segment.couleur;
+
+        bloc.title =
+            `${heure(segment.debut)} – ${heure(segment.fin)} : ` +
+            temperature(segment.temperature);
+
+        conteneur.append(bloc);
+    });
+
+    return conteneur;
+}
+
+function creerAxeHoraire() {
+    const axe = creerElement("div", "hours");
+
+    ["00:00", "06:00", "12:00", "18:00", "24:00"]
+        .forEach(horaire => {
+            axe.append(creerElement("span", "", horaire));
+        });
+
+    return axe;
+}
+
+function afficherPieces(pieces) {
+    const conteneur = $("planning");
+    conteneur.replaceChildren();
+
+    if (!pieces.length) {
+        conteneur.append(
+            creerElement(
+                "div",
+                "empty",
+                "Aucun événement de chauffage programmé aujourd'hui."
+            )
+        );
+        return;
+    }
+
+    pieces.forEach(piece => {
+        const carte = creerElement("section", "room-card");
+
+        carte.append(
+            creerElement("div", "room-title", piece.nom),
+            creerElement(
+                "div",
+                "section-title",
+                "Répartition du chauffage sur 24 heures"
+            ),
+            creerBarre(piece.segments),
+            creerAxeHoraire(),
+            creerElement(
+                "div",
+                "section-title",
+                "Chronologie des événements"
+            ),
+            creerChronologie(piece.evenements)
+        );
+
+        conteneur.append(carte);
+    });
+}
+
+async function chargerPlanning() {
+    const conteneur = $("planning");
+
+    try {
+        const jour = (new Date().getDay() + 6) % 7;
+
+        const reponse = await fetch(
+            `${API_BASE}/api/planning?jour=${jour}`
+        );
+
+        const resultat = await reponse.json();
+
+        if (!reponse.ok || resultat.success === false) {
+            throw new Error(
+                resultat.message || "Impossible de charger le planning."
+            );
+        }
+
+        afficherPieces(resultat.pieces);
+
+    } catch (erreur) {
+        conteneur.replaceChildren(
+            creerElement("div", "empty", erreur.message)
+        );
+
+        console.error(erreur);
+    }
+}
+
+afficherDate();
+
+// Ouvre une connexion permanente avec Flask.
+const fluxPlanning = new EventSource(
+    `${API_BASE}/api/planning/stream`
+);
+
+// Recharge le planning uniquement lorsqu'une notification arrive.
+fluxPlanning.addEventListener("planning", () => {
+    chargerPlanning();
+});
+
+// Chargement initial.
+chargerPlanning();
+</script>
+
+</body>
+</html>

@@ -40,9 +40,7 @@ def main():
             etat = com.liste_etat.option_active
             file.ecrire_etat_utilisateur(utilisateur, etat)
             demon.new_etat_actif = False
-        if demon.new_jour_actif:
-            # met l'affichage à jour avec le nouveau jour
-            demon.new_jour_actif = False
+            serveur.actualiser_planning()
 
         
 

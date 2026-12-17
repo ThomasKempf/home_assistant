@@ -175,7 +175,6 @@ Variables globales pour main
 HA_URL = None
 liste_utilisateur = None
 liste_etat = None
-liste_jour = None
 
 
 def initialiser(mode: str) -> None:
@@ -190,7 +189,6 @@ def initialiser(mode: str) -> None:
     # maintenant que HA_URL est bon, on peut créer les listes
     liste_utilisateur = Liste_deroulante("utilisateur")
     liste_etat = Liste_deroulante("etat")
-    liste_jour = Liste_deroulante("jour")
 
 """
 
@@ -203,7 +201,6 @@ class Demon(threading.Thread):
         super().__init__(daemon=True)
         self.new_utilisateur_actif = False
         self.new_etat_actif = False
-        self.new_jour_actif = False
 
     def run(self):
         while True:
@@ -212,5 +209,3 @@ class Demon(threading.Thread):
                 self.new_utilisateur_actif = True
             if liste_etat.nouvelle_option_active():
                 self.new_etat_actif = True
-            if liste_jour.nouvelle_option_active():
-                self.new_jour_actif = True
