@@ -194,9 +194,16 @@ const jours = [
     "Jeudi", "Vendredi", "Samedi"
 ];
 
+// Convertit les minutes depuis minuit en HH:MM.
 function heure(minutes) {
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
+    const valeur = Number(minutes);
+
+    if (!Number.isFinite(valeur)) {
+        return "--:--";
+    }
+
+    const h = Math.floor(valeur / 60);
+    const m = valeur % 60;
 
     return String(h).padStart(2, "0") + ":" +
            String(m).padStart(2, "0");
@@ -232,14 +239,16 @@ function afficherDate() {
         });
 }
 
-function creerChronologie(evenements) {
+// La chronologie reçoit maintenant les segments gagnants,
+// et non les événements d'origine.
+function creerChronologie(segments) {
     const conteneur = creerElement("div", "events");
 
-    evenements.forEach(evenement => {
+    segments.forEach(segment => {
         const ligne = creerElement("div", "event");
 
         const couleur = creerElement("div", "event-color");
-        couleur.style.backgroundColor = evenement.couleur;
+        couleur.style.backgroundColor = segment.couleur;
 
         const contenu = creerElement("div", "event-content");
 
@@ -248,13 +257,13 @@ function creerChronologie(evenements) {
         const nom = creerElement(
             "div",
             "event-name",
-            evenement.nom
+            segment.nom
         );
 
         const consigne = creerElement(
             "div",
             "event-temperature",
-            temperature(evenement.temperature)
+            temperature(segment.temperature)
         );
 
         entete.append(nom, consigne);
@@ -265,17 +274,19 @@ function creerChronologie(evenements) {
             creerElement(
                 "span",
                 "",
-                `${evenement.debut} → ${evenement.fin}`
+                `${heure(segment.debut)} → ${heure(segment.fin)}`
             ),
             creerElement(
                 "span",
                 "",
-                evenement.utilisateur
+                segment.utilisateur
             ),
             creerElement(
                 "span",
                 "",
-                evenement.etat === "present" ? "Présent" : "Travail"
+                segment.etat === "present" ? "Présent" :
+                segment.etat === "travail" ? "Travail" :
+                segment.etat
             )
         );
 
@@ -355,7 +366,7 @@ function afficherPieces(pieces) {
                 "section-title",
                 "Chronologie des événements"
             ),
-            creerChronologie(piece.evenements)
+            creerChronologie(piece.segments)
         );
 
         conteneur.append(carte);

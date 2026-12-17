@@ -324,20 +324,20 @@ class GestionRoutes:
                         "fin": fin,
                         "temperature": gagnant["temperature"],
                         "couleur": gagnant["couleur"],
-                        "identifiant": gagnant["identifiant"]
+                        "identifiant": gagnant["identifiant"],
+                        "nom": gagnant["nom"],
+                        "utilisateur": gagnant["utilisateur"],
+                        "etat": gagnant["etat"]
                     }
 
                     # Fusionner les segments consécutifs
                     # appartenant au même événement.
                     if (
                         segments
-                        and segments[-1]["identifiant"]
-                        == segment["identifiant"]
+                        and segments[-1]["identifiant"] == segment["identifiant"]
                         and segments[-1]["fin"] == segment["debut"]
                     ):
-
                         segments[-1]["fin"] = segment["fin"]
-
                     else:
                         segments.append(segment)
 

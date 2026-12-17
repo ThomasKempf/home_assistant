@@ -28,6 +28,7 @@ def main():
     liste_noms_pieces = [piece["name"] for piece in liste_piece]
     json_pieces = json.dumps(liste_noms_pieces, ensure_ascii=False)
     com.ecris_entitee_texte("input_text.liste_pieces",str(json_pieces))
+    serveur.actualiser_planning()
     while True:
         utilisateur = com.liste_utilisateur.option_active
         if demon.new_utilisateur_actif:
