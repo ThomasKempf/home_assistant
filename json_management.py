@@ -44,11 +44,12 @@ class JsonManager:
         for area in com.liste_pieces():
             ha['maison'][area['name']] = {
                 "id": area['area_id'],
-                "sattue": "dominant",
+                "statue": "dominant",
                 "consigne_mini": 7,
                 "temperature_actuel": None,
                 "date_mesure": None,
                 "consigne_python": None,
+                "chauffe": False,
             }
         # écriture du fichier JSON
         with open(NOM_FICHIER, "w") as fichier:
