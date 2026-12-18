@@ -3,14 +3,15 @@ from .routes_config import RoutesConfig
 from .routes_planning import RoutesPlanning
 from .routes_evenements import RoutesEvenements
 from .routes_utilitaires import RoutesUtilitaires
-
+from .routes_config_pieces import RoutesConfigPieces
 
 class GestionRoutes(
     RoutesPages,
     RoutesConfig,
     RoutesPlanning,
     RoutesEvenements,
-    RoutesUtilitaires
+    RoutesUtilitaires,
+    RoutesConfigPieces
 ):
 
     JOURS = (
@@ -29,3 +30,4 @@ class GestionRoutes(
         self._configurer_routes_config()
         self._configurer_routes_planning()
         self._configurer_routes_evenements()
+        self._configurer_routes_config_pieces()

@@ -50,6 +50,7 @@ class Serveur(GestionFichiers, GestionRoutes):
         print("Adresse locale : http://127.0.0.1:5000")
         print("Test           : http://127.0.0.1:5000/test")
         print("Test           : http://127.0.0.1:5000/maison")
+        print("Test           : http://127.0.0.1:5000/config_pieces")
         print("====================================")
 
         self.app.run(

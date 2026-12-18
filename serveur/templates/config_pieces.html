@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Configuration des pièces</title>
+
+<style>
+:root {
+    color-scheme: dark;
+    --fond: #17191f;
+    --carte: #242832;
+    --texte: #f3f5f7;
+    --muted: #aab2bf;
+    --accent: #45b4e8;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 24px 14px;
+    background: var(--fond);
+    color: var(--texte);
+    font-family: system-ui, Arial, sans-serif;
+}
+
+main {
+    max-width: 1100px;
+    margin: auto;
+}
+
+h1 {
+    text-align: center;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 28px;
+}
+
+.room-card {
+    background: var(--carte);
+    border: 1px solid #3a414e;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 18px;
+}
+
+.room-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-bottom: 20px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+label {
+    color: var(--muted);
+}
+
+select,
+input {
+    width: 100%;
+    padding: 12px;
+    border-radius: 9px;
+    background: #171b22;
+    color: white;
+    border: 1px solid #4a5362;
+    font-size: 1rem;
+}
+
+button {
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--accent);
+    color: #07131a;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.message {
+    margin-top: 12px;
+    color: #a5f0bc;
+}
+
+.erreur {
+    color: #ff8b85;
+}
+</style>
+</head>
+
+<body>
+
+<main>
+
+<h1>Configuration des pièces</h1>
+
+<div class="subtitle">
+    Gestion des statuts et des consignes minimales
+</div>
+
+<div id="pieces"></div>
+
+</main>
+
+<script>
+
+const API_BASE = "{{ '/flask' if config.MODE == 'L' else '' }}";
+
+async function chargerPieces() {
+
+    const conteneur = document.getElementById("pieces");
+
+    try {
+
+        const reponse = await fetch(
+            API_BASE + "/api/config_pieces"
+        );
+
+        if (!reponse.ok) {
+            throw new Error("Impossible de charger les pièces.");
+        }
+
+        const resultat = await reponse.json();
+
+        conteneur.replaceChildren();
+
+        resultat.pieces.forEach(piece => {
+
+            const carte = document.createElement("section");
+            carte.className = "room-card";
+
+            const titre = document.createElement("div");
+            titre.className = "room-title";
+            titre.textContent = piece.nom;
+
+            const champStatut = document.createElement("div");
+            champStatut.className = "field";
+
+            const labelStatut = document.createElement("label");
+            labelStatut.textContent = "Statut de la pièce";
+
+            const statut = document.createElement("select");
+
+            [
+                ["dominant", "Dominant"],
+                ["soumis", "Soumis"]
+            ].forEach(([valeur, texte]) => {
+
+                const option = document.createElement("option");
+
+                option.value = valeur;
+                option.textContent = texte;
+
+                statut.append(option);
+            });
+
+            statut.value = piece.statut;
+
+            champStatut.append(labelStatut, statut);
+
+            const champConsigne = document.createElement("div");
+            champConsigne.className = "field";
+
+            const labelConsigne = document.createElement("label");
+            labelConsigne.textContent = "Consigne minimale (°C)";
+
+            const consigne = document.createElement("input");
+
+            consigne.type = "number";
+            consigne.min = "5";
+            consigne.max = "30";
+            consigne.step = "0.5";
+            consigne.value = piece.consigne_mini;
+
+            champConsigne.append(labelConsigne, consigne);
+
+            const bouton = document.createElement("button");
+            bouton.textContent = "Enregistrer";
+
+            const message = document.createElement("div");
+            message.className = "message";
+            message.setAttribute("role", "status");
+
+            bouton.addEventListener("click", async () => {
+
+                const valeur = Number(consigne.value);
+
+                if (
+                    !consigne.value.trim() ||
+                    !Number.isFinite(valeur) ||
+                    valeur < 5 ||
+                    valeur > 30
+                ) {
+                    message.textContent =
+                        "Consigne invalide (5 à 30 °C).";
+
+                    message.className = "message erreur";
+                    return;
+                }
+
+                bouton.disabled = true;
+                message.textContent = "";
+
+                try {
+
+                    const reponse = await fetch(
+                        API_BASE + "/api/config_pieces",
+                        {
+                            method: "PUT",
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+                            body: JSON.stringify({
+                                nom: piece.nom,
+                                statut: statut.value,
+                                consigne_mini: valeur
+                            })
+                        }
+                    );
+
+                    const resultat = await reponse.json();
+
+                    if (!reponse.ok || !resultat.success) {
+                        throw new Error(resultat.message);
+                    }
+
+                    message.className = "message";
+                    message.textContent = "Configuration enregistrée.";
+
+                } catch (erreur) {
+
+                    message.className = "message erreur";
+                    message.textContent =
+                        erreur.message || "Erreur d'enregistrement.";
+
+                } finally {
+                    bouton.disabled = false;
+                }
+
+            });
+
+            carte.append(
+                titre,
+                champStatut,
+                champConsigne,
+                bouton,
+                message
+            );
+
+            conteneur.append(carte);
+
+        });
+
+    } catch (erreur) {
+
+        conteneur.textContent = erreur.message;
+    }
+}
+
+chargerPieces();
+
+</script>
+
+</body>
+</html>
