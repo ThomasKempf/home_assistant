@@ -16,3 +16,7 @@ class RoutesPages:
         @self.app.get("/maison")
         def maison():
             return render_template("maison.html")
+
+        @self.app.get("/config_pieces")
+        def config_pieces():
+            return render_template("config_pieces.html")
