@@ -45,7 +45,10 @@ class JsonManager:
             ha['maison'][area['name']] = {
                 "id": area['area_id'],
                 "sattue": "dominant",
-                "consigne_mini": 7
+                "consigne_mini": 7,
+                "temperature_actuel": None,
+                "date_mesure": None,
+                "consigne_python": None,
             }
         # écriture du fichier JSON
         with open(NOM_FICHIER, "w") as fichier:

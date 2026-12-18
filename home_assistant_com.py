@@ -312,6 +312,7 @@ def initialiser(mode: str) -> None:
         HA_URL = HA_URL_L
     netatmo.HA_URL = HA_URL
     netatmo.TOKEN = TOKEN
+    netatmo.initialise_correspondance_pieces()
     # maintenant que HA_URL est bon, on peut créer les listes
     liste_utilisateur = Liste_deroulante("utilisateur")
     liste_etat = Liste_deroulante("etat")
