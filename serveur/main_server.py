@@ -2,7 +2,7 @@
 from pathlib import Path
 from threading import RLock, Lock
 from queue import Queue
-
+import logging
 from flask import Flask
 
 from .fichiers import GestionFichiers
@@ -44,6 +44,7 @@ class Serveur(GestionFichiers, GestionRoutes):
                 client.put("actualiser")
 
     def demarrer(self):
+        logging.getLogger("werkzeug").setLevel(logging.ERROR)
         print("====================================")
         print("SERVEUR FLASK")
         print("====================================")

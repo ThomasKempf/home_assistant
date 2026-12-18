@@ -14,17 +14,14 @@ def boucle_chauffage():
     """
     Active le chauffage toutes les 5 minutes.
     """
-    intervalle = 60
+    intervalle = 300
     prochaine_execution = time.monotonic()
 
     while True:
         try:
-            print(time.time())
-            print("actualise consgine")
-            chauffage.actualiser_consigne()
-            print("donne les ordres")
-            chauffage.envoyer_chauffage_a_HA(afficher=True)
-            print("actualise")
+            #chauffage.actualiser_consigne()
+            #chauffage.envoyer_chauffage_a_HA()
+            pass
 
         except Exception as e:
             print(f"Erreur actualisation chauffage : {e}")

@@ -48,6 +48,6 @@ def envoyer_chauffage_a_HA(fichier="home_assistant.json", afficher:bool=False):
 
         except Exception as erreur:
 
-            if afficher: print(
+            print(
                 f"{nom_piece} : erreur de chauffage - {erreur}"
             )
