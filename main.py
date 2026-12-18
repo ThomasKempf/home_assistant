@@ -12,18 +12,30 @@ from threading import Thread
 
 def boucle_chauffage():
     """
-    actif tout les 5 min
+    Active le chauffage toutes les 5 minutes.
     """
+    intervalle = 60
+    prochaine_execution = time.monotonic()
+
     while True:
         try:
-            #com.netatmo.actualise_temperature()
+            print(time.time())
+            print("actualise consgine")
             chauffage.actualiser_consigne()
-            chauffage.envoyer_chauffage_a_HA()
+            print("donne les ordres")
+            chauffage.envoyer_chauffage_a_HA(afficher=True)
             print("actualise")
+
         except Exception as e:
             print(f"Erreur actualisation chauffage : {e}")
 
-        time.sleep(10)  # 5 minutes
+        prochaine_execution += intervalle
+        attente = prochaine_execution - time.monotonic()
+
+        if attente > 0:
+            time.sleep(attente)
+        else:
+            print("Attention : traitement trop long, retard d'exécution")
 
 
 def main():
