@@ -20,7 +20,7 @@ class RoutesConfigPieces:
 
                 pieces.append({
                     "nom": nom,
-                    "statut": informations.get("sattue", "soumis"),
+                    "statut": informations.get("statue", "soumis"),
                     "consigne_mini": informations.get("consigne_mini", 7)
                 })
 
@@ -67,7 +67,7 @@ class RoutesConfigPieces:
 
                 piece = data["maison"][nom]
 
-                piece["sattue"] = statut
+                piece["statue"] = statut
                 piece["consigne_mini"] = consigne
 
                 self.sauvegarder_maison(data)

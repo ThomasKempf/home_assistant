@@ -4,6 +4,36 @@ import json
 from serveur import Serveur
 import argparse
 from threading import Thread
+import chauffage
+
+
+import time
+from threading import Thread
+
+def boucle_chauffage():
+    """
+    Active le chauffage toutes les 5 minutes.
+    """
+    intervalle = 300
+    prochaine_execution = time.monotonic()
+
+    while True:
+        try:
+            #chauffage.actualiser_consigne()
+            #chauffage.envoyer_chauffage_a_HA()
+            pass
+
+        except Exception as e:
+            print(f"Erreur actualisation chauffage : {e}")
+
+        prochaine_execution += intervalle
+        attente = prochaine_execution - time.monotonic()
+
+        if attente > 0:
+            time.sleep(attente)
+        else:
+            print("Attention : traitement trop long, retard d'exécution")
+
 
 def main():
     # argument manager
@@ -11,7 +41,6 @@ def main():
     parser.add_argument("mode", choices=["W", "L"], help="Mode de démarrage : W ou L")
     args = parser.parse_args()
     com.initialiser(args.mode)   # configure URL/token + crée les listes
-    #
     file = JsonManager()
     demon = com.Demon()
     demon.start()
@@ -30,6 +59,9 @@ def main():
     json_pieces = json.dumps(liste_noms_pieces, ensure_ascii=False)
     com.ecris_entitee_texte("input_text.liste_pieces",str(json_pieces))
     serveur.actualiser_planning()
+    chauffage.actualiser_consigne()
+    thread_chauffage = Thread(target=boucle_chauffage,daemon=True)
+    thread_chauffage.start()
     print("finish initialisation")
     while True:
         utilisateur = com.liste_utilisateur.option_active

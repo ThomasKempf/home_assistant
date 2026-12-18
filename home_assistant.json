@@ -1,0 +1,130 @@
+{
+    "utilisateur": {
+        "Maman": {
+            "etat": "absent",
+            "evenements": {
+                "present": {
+                    "sfsdf": {
+                        "nom": "sfsdf",
+                        "jour": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "debut": "08:00",
+                        "fin": "20:00",
+                        "pieces": {
+                            "chambre_thomas": 19.0
+                        }
+                    }
+                }
+            }
+        },
+        "Thomas": {
+            "etat": "present",
+            "evenements": {
+                "travail": {
+                    "tele": {
+                        "nom": "tele",
+                        "jour": [
+                            0,
+                            0,
+                            0,
+                            1,
+                            1,
+                            0,
+                            0
+                        ],
+                        "debut": "08:00",
+                        "fin": "18:00",
+                        "pieces": {
+                            "salon": 21.0
+                        }
+                    }
+                }
+            }
+        },
+        "Guillaume": {
+            "etat": "absent",
+            "evenements": []
+        }
+    },
+    "maison": {
+        "Salon": {
+            "id": "salon",
+            "statue": "dominant",
+            "consigne_mini": 7,
+            "temperature_actuel": 16.5,
+            "date_mesure": "14:37",
+            "consigne_python": 7.0,
+            "chauffe": false
+        },
+        "Cuisine": {
+            "id": "cuisine",
+            "statue": "dominant",
+            "consigne_mini": 7,
+            "temperature_actuel": 15.8,
+            "date_mesure": "14:37",
+            "consigne_python": 7.0,
+            "chauffe": false
+        },
+        "Chambre Maman": {
+            "id": "chambre",
+            "statue": "dominant",
+            "consigne_mini": 7,
+            "temperature_actuel": 13.6,
+            "date_mesure": "14:37",
+            "consigne_python": 7.0,
+            "chauffe": false
+        },
+        "chambre Thomas": {
+            "id": "chambre_thomas",
+            "statue": "dominant",
+            "consigne_mini": 7,
+            "temperature_actuel": 13.6,
+            "date_mesure": "14:37",
+            "consigne_python": 7.0,
+            "chauffe": false
+        },
+        "Buanderie": {
+            "id": "buanderie",
+            "statue": "soumis",
+            "consigne_mini": 20.0,
+            "temperature_actuel": 13.8,
+            "date_mesure": "14:37",
+            "consigne_python": 20.0,
+            "chauffe": false
+        },
+        "salle de bain": {
+            "id": "salle_de_bain",
+            "statue": "dominant",
+            "consigne_mini": 7,
+            "temperature_actuel": 14.9,
+            "date_mesure": "14:37",
+            "consigne_python": 7.0,
+            "chauffe": false
+        },
+        "Gite Salon": {
+            "id": "gite_salon",
+            "statue": "dominant",
+            "consigne_mini": 7,
+            "temperature_actuel": 14.7,
+            "date_mesure": "14:37",
+            "consigne_python": 7.0,
+            "chauffe": false
+        },
+        "Gite Cuisine/Chambre": {
+            "id": "gite_cuisine_chambre",
+            "statue": "dominant",
+            "consigne_mini": 7,
+            "temperature_actuel": 15.7,
+            "date_mesure": "14:37",
+            "consigne_python": 7.0,
+            "chauffe": false
+        }
+    }
+}
