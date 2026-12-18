@@ -207,11 +207,11 @@ async function chargerPieces() {
                 if (
                     !consigne.value.trim() ||
                     !Number.isFinite(valeur) ||
-                    valeur < 5 ||
+                    valeur < 7 ||
                     valeur > 30
                 ) {
                     message.textContent =
-                        "Consigne invalide (5 à 30 °C).";
+                        "Consigne invalide (7 à 30 °C).";
 
                     message.className = "message erreur";
                     return;

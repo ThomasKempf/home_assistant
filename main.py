@@ -18,11 +18,12 @@ def boucle_chauffage():
         try:
             #com.netatmo.actualise_temperature()
             chauffage.actualiser_consigne()
+            chauffage.envoyer_chauffage_a_HA()
             print("actualise")
         except Exception as e:
             print(f"Erreur actualisation chauffage : {e}")
 
-        time.sleep(2)  # 5 minutes
+        time.sleep(10)  # 5 minutes
 
 
 def main():
@@ -31,7 +32,6 @@ def main():
     parser.add_argument("mode", choices=["W", "L"], help="Mode de démarrage : W ou L")
     args = parser.parse_args()
     com.initialiser(args.mode)   # configure URL/token + crée les listes
-    #
     file = JsonManager()
     demon = com.Demon()
     demon.start()
