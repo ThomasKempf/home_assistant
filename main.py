@@ -25,6 +25,7 @@ def main():
     com.liste_etat.forcer_option(etat)
     # écrire liste des pièces dans HA
     liste_piece = com.liste_pieces()
+    print(com.netatmo.temperature_piece("Chambre Maman"))
     liste_noms_pieces = [piece["name"] for piece in liste_piece]
     json_pieces = json.dumps(liste_noms_pieces, ensure_ascii=False)
     com.ecris_entitee_texte("input_text.liste_pieces",str(json_pieces))

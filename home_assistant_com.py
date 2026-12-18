@@ -1,10 +1,13 @@
 """ce fichier contient les fonctions communiquant avec home assistant"""
 
+
+import json
 import requests
 import websocket
 import json
 import threading
 import time
+import netatmo
 
 HA_URL_L = "http://192.168.1.17:8124"
 HA_URL_W = "http://82.232.145.220:18123"
@@ -110,30 +113,151 @@ class Liste_deroulante:
         return data["attributes"]["options"]
 
 
-def liste_pieces() -> list:
+
+def liste_pieces(afficher : bool = False) -> list:
     """
-    Récupère la liste des pièces de Home Assistant via WebSocket.
+    Récupère et affiche la liste des pièces Home Assistant.
     """
+
     ws_url = HA_URL.replace("https://", "wss://")
     ws_url = ws_url.replace("http://", "ws://")
     ws_url += "/api/websocket"
+
     ws = websocket.create_connection(ws_url, timeout=10)
-    # Réception du message initial
-    message = json.loads(ws.recv())
-    # Authentification
-    ws.send(json.dumps({
-        "type": "auth",
-        "access_token": TOKEN
-    }))
-    auth_response = json.loads(ws.recv())
-    # Demande de la liste des pièces
-    ws.send(json.dumps({
-        "id": 1,
-        "type": "config/area_registry/list"
-    }))
-    response = json.loads(ws.recv())
-    ws.close()
-    return response["result"]
+
+    try:
+        json.loads(ws.recv())
+
+        ws.send(json.dumps({
+            "type": "auth",
+            "access_token": TOKEN
+        }))
+
+        auth_response = json.loads(ws.recv())
+
+        if auth_response.get("type") != "auth_ok":
+            raise Exception("Authentification échouée")
+
+        ws.send(json.dumps({
+            "id": 1,
+            "type": "config/area_registry/list"
+        }))
+
+        response = json.loads(ws.recv())
+
+        if not response.get("success"):
+            raise Exception(f"Erreur Home Assistant : {response}")
+
+        resultat = response["result"]
+
+        # Affichage
+        if afficher:
+            print("\n" + "=" * 75)
+            print("                  PIÈCES HOME ASSISTANT")
+            print("=" * 75)
+
+            if not resultat:
+                print("Aucune pièce trouvée.")
+
+            for piece in resultat:
+                print(f"\n🏠 {piece.get('name', 'Sans nom')}")
+                print("-" * 75)
+                print(f"  ID          : {piece.get('area_id')}")
+                print(f"  Icône       : {piece.get('icon') or 'Aucune'}")
+                print(f"  Floor ID    : {piece.get('floor_id') or 'Aucun'}")
+                print(f"  Labels      : {piece.get('labels') or 'Aucun'}")
+
+            print("\n" + "=" * 75)
+            print(f"Nombre de pièces : {len(resultat)}")
+            print("=" * 75 + "\n")
+
+        return resultat
+
+    finally:
+        ws.close()
+
+
+
+def liste_appareils(afficher : bool = False) -> list:
+    """
+    Récupère tous les appareils Home Assistant
+    et affiche intégralement leurs informations.
+    """
+
+    ws_url = HA_URL.replace("https://", "wss://")
+    ws_url = ws_url.replace("http://", "ws://")
+    ws_url += "/api/websocket"
+
+    ws = websocket.create_connection(ws_url, timeout=10)
+
+    try:
+        json.loads(ws.recv())
+
+        ws.send(json.dumps({
+            "type": "auth",
+            "access_token": TOKEN
+        }))
+
+        auth_response = json.loads(ws.recv())
+
+        if auth_response.get("type") != "auth_ok":
+            raise Exception("Authentification échouée")
+
+        ws.send(json.dumps({
+            "id": 1,
+            "type": "config/device_registry/list"
+        }))
+
+        response = json.loads(ws.recv())
+
+        if not response.get("success"):
+            raise Exception(f"Erreur Home Assistant : {response}")
+
+        resultat = response["result"]
+        if afficher:
+            # Affichage intégral et lisible
+            print("\n" + "═" * 100)
+            print("                    LISTE DES APPAREILS HOME ASSISTANT")
+            print("═" * 100)
+
+            for index, appareil in enumerate(resultat, 1):
+
+                nom = appareil.get("name_by_user") or appareil.get("name")
+
+                print(f"\n┌── APPAREIL {index} : {nom}")
+                print("│")
+
+                for cle, valeur in appareil.items():
+
+                    # Affichage des valeurs imbriquées
+                    if isinstance(valeur, (dict, list)):
+                        valeur_affichee = json.dumps(
+                            valeur,
+                            indent=4,
+                            ensure_ascii=False
+                        )
+
+                        lignes = valeur_affichee.splitlines()
+
+                        print(f"│  {cle} :")
+
+                        for ligne in lignes:
+                            print(f"│      {ligne}")
+
+                    else:
+                        print(f"│  {cle:<30} : {valeur}")
+
+                print("│")
+                print("└" + "─" * 98)
+
+            print("\n" + "═" * 100)
+            print(f"TOTAL : {len(resultat)} appareils")
+            print("═" * 100 + "\n")
+
+        return resultat
+
+    finally:
+        ws.close()
 
 
 
@@ -186,6 +310,8 @@ def initialiser(mode: str) -> None:
         HA_URL = HA_URL_W
     elif mode == "L":
         HA_URL = HA_URL_L
+    netatmo.HA_URL = HA_URL
+    netatmo.TOKEN = TOKEN
     # maintenant que HA_URL est bon, on peut créer les listes
     liste_utilisateur = Liste_deroulante("utilisateur")
     liste_etat = Liste_deroulante("etat")
