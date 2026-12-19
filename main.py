@@ -19,6 +19,7 @@ def boucle_chauffage():
 
     while True:
         try:
+            com.netatmo.actualise_temperature()
             chauffage.actualiser_consigne()
             chauffage.envoyer_chauffage_a_HA()
             pass
