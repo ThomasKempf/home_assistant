@@ -19,8 +19,8 @@ def boucle_chauffage():
 
     while True:
         try:
-            #chauffage.actualiser_consigne()
-            #chauffage.envoyer_chauffage_a_HA()
+            chauffage.actualiser_consigne()
+            chauffage.envoyer_chauffage_a_HA()
             pass
 
         except Exception as e:
