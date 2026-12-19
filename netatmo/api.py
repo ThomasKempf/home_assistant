@@ -87,47 +87,90 @@ def renouveler_token():
     NETATMO_ACCESS_TOKEN = nouveau_access
     REFRSH_TOKEN = nouveau_refresh
 
-def api(endpoint, params=None, afficher:bool=False):
+def api(endpoint, params=None, afficher: bool = False):
     with VERROU_TOKENS:
+
         if not NETATMO_ACCESS_TOKEN:
-            raise RuntimeError('NETATMO_ACCESS_TOKEN absent (variable environnement ou tokens.json)')
+            raise RuntimeError(
+                "NETATMO_ACCESS_TOKEN absent "
+                "(variable environnement ou tokens.json)"
+            )
+
         url = f"{config.NETATMO_API_URL}/{endpoint}"
+
         def envoyer():
-            return requests.get(url, headers={'Authorization': f'Bearer {NETATMO_ACCESS_TOKEN}'}, params=params, timeout=20)
+            return requests.get(
+                url,
+                headers={
+                    "Authorization": f"Bearer {NETATMO_ACCESS_TOKEN}"
+                },
+                params=params,
+                timeout=20
+            )
+
+        # Première tentative
         reponse = envoyer()
+
+        # Token potentiellement expiré ou invalide
         if reponse.status_code in (401, 403):
 
             try:
                 erreur = reponse.json().get("error", {})
+                if not isinstance(erreur, dict):
+                    erreur = {}
             except ValueError:
                 erreur = {}
 
             code = erreur.get("code")
             message = str(erreur.get("message", ""))
-            if afficher: 
+
+            if afficher:
                 print("\nERREUR AUTHENTIFICATION NETATMO")
                 print("HTTP :", reponse.status_code)
                 print("Code Netatmo :", code)
                 print("Message :", message)
-                if (
-                    str(code) in ("2", "3")
-                    or "access token expired" in message.casefold()
-                    or "invalid access token" in message.casefold()
-                ):
 
-                    print("Tentative de renouvellement du token...")
+            # Renouvellement automatique
+            if (
+                str(code) in ("2", "3")
+                or "access token expired" in message.casefold()
+                or "invalid access token" in message.casefold()
+                or reponse.status_code == 401
+            ):
 
-                    renouveler_token()
+                if afficher:
+                    print("Renouvellement du token Netatmo...")
 
-                    print("Token renouvelé, nouvelle tentative.")
+                renouveler_token()
 
+                if afficher:
+                    print("Token renouvelé. Nouvelle tentative.")
+
+                # Deuxième tentative avec le nouveau token
                 reponse = envoyer()
 
+        # Gestion des erreurs restantes
+        if reponse.status_code != 200:
+
+            print("ERREUR NETATMO")
+            print("Code HTTP :", reponse.status_code)
+
+            try:
+                erreur = reponse.json()
+                print("Réponse API :", erreur)
+            except ValueError:
+                print("Réponse API non JSON")
+
         reponse.raise_for_status()
+
         resultat = reponse.json()
-        if resultat.get('status') != 'ok':
-            raise RuntimeError(f"Erreur API Netatmo : {resultat}")
-        return resultat.get('body', {})
+
+        if resultat.get("status") != "ok":
+            raise RuntimeError(
+                f"Erreur API Netatmo : {resultat}"
+            )
+
+        return resultat.get("body", {})
 
 def test_homestatus(home_id=None, afficher:bool=False):
     from .pieces import liste_pieces
