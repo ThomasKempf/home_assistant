@@ -11,80 +11,31 @@ from datetime import datetime, timedelta
 
 def boucle_chauffage():
     """
-    Vérifie l'heure toutes les 10 secondes.
-
-    Exécute le chauffage toutes les 5 minutes :
-    00:00, 00:05, 00:10, etc.
-
-    Enregistre l'heure du prochain cycle dans
-    home_assistant.json -> mise_a_jour.
+    Active le chauffage toutes les 5 minutes.
     """
+    maintenant = datetime.now()
+    attend = False
 
-    fichier = "home_assistant.json"
-
-    # Mémoriser le dernier cycle exécuté
-    dernier_cycle = None
-
-    print("Boucle chauffage initialisée", flush=True)
 
     while True:
-
-        # Récupérer l'heure actuelle
-        maintenant = datetime.now()
-
-        # Calculer le début du créneau actuel de 5 minutes
-        cycle_actuel = maintenant.replace(
-            minute=(maintenant.minute // 5) * 5,
-            second=0,
-            microsecond=0
-        )
-
-        # Calculer le prochain cycle
-        prochaine_execution = cycle_actuel + timedelta(minutes=5)
-
-        # Vérifier si le cycle actuel doit être exécuté
-        if (
-            maintenant.minute % 5 == 0
-            and dernier_cycle != cycle_actuel
-        ):
-
-            # Mémoriser le cycle pour éviter une double exécution
-            dernier_cycle = cycle_actuel
-
-            # Enregistrer l'heure du prochain cycle dans le JSON
-            try:
-                with open(fichier, "r", encoding="utf-8") as f:
-                    donnees = json.load(f)
-
-                donnees["mise_a_jour"] = prochaine_execution.strftime("%H:%M")
-
-                with open(fichier, "w", encoding="utf-8") as f:
-                    json.dump(
-                        donnees,
-                        f,
-                        indent=4,
-                        ensure_ascii=False
-                    )
-
-            except Exception as e:
-                print(f"Erreur mise à jour JSON : {e}")
-
-            # Exécuter le cycle de chauffage
+        if attend == False:
+            temp_initial = time.time()
+            prochain_temps = (int(temp_initial // 300) + 1) * 300
+            print("prochain ", prochain_temps)
+            attend = True
             try:
                 print("demarre cycle chauffage", flush=True)
-
-                com.netatmo.actualise_temperature()
                 chauffage.actualiser_consigne()
                 chauffage.envoyer_chauffage_a_HA()
-
                 print("fin cycle chauffage", flush=True)
-
             except Exception as e:
                 print(f"Erreur actualisation chauffage : {e}")
-
-        # Attendre 10 secondes avant de vérifier à nouveau
-        print("10s")
-        time.sleep(10)
+        elif attend == True:
+            if time.time() >= prochain_temps:
+                attend = False
+                pass
+            print("attend 10s", time.time())
+            time.sleep(10)
 
 
 def main():
