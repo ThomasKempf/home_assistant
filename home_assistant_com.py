@@ -274,8 +274,6 @@ def lire_entitee_texte(nom: str) -> str:
     return response.json()["state"]
 
 
-
-
 def ecris_entitee_texte(nom: str, text: str) -> None:
     response = requests.post(
         f"{HA_URL}/api/services/input_text/set_value",
@@ -289,6 +287,21 @@ def ecris_entitee_texte(nom: str, text: str) -> None:
     response.raise_for_status()
 
 
+class Bouton():
+    def __init__(self,nom):
+            self.nom = nom
+            self.etat = lire_entitee_texte(nom)
+
+    def bouton_cliquee(self) -> bool:
+            nouvel_etat = lire_entitee_texte(self.nom)
+
+            if nouvel_etat != self.etat:
+
+                # Mémoriser le nouvel état
+                self.etat = nouvel_etat
+                return True
+            else:
+                return False
 
 """
 
@@ -299,13 +312,14 @@ Variables globales pour main
 HA_URL = None
 liste_utilisateur = None
 liste_etat = None
+bp_actualiser_json = None
 
 
 def initialiser(mode: str) -> None:
     """Configure l'URL/le token puis crée les listes déroulantes.
     À appeler AVANT toute autre utilisation du module."""
     global HA_URL
-    global liste_utilisateur, liste_etat, liste_jour
+    global liste_utilisateur, liste_etat, liste_jour, bp_actualiser_json
     if mode == "W":
         HA_URL = HA_URL_W
     elif mode == "L":
@@ -316,7 +330,7 @@ def initialiser(mode: str) -> None:
     # maintenant que HA_URL est bon, on peut créer les listes
     liste_utilisateur = Liste_deroulante("utilisateur")
     liste_etat = Liste_deroulante("etat")
-
+    bp_actualiser_json = Bouton("input_button.actualiser_json")
 """
 
 DEMON
@@ -328,6 +342,7 @@ class Demon(threading.Thread):
         super().__init__(daemon=True)
         self.new_utilisateur_actif = False
         self.new_etat_actif = False
+        self.click_actualiser_json = False
 
     def run(self):
         while True:
@@ -336,3 +351,5 @@ class Demon(threading.Thread):
                 self.new_utilisateur_actif = True
             if liste_etat.nouvelle_option_active():
                 self.new_etat_actif = True
+            if bp_actualiser_json.bouton_cliquee():
+                self.click_actualiser_json = True
