@@ -40,8 +40,8 @@ def actualiser_consigne(fichier='home_assistant.json', maintenant=None):
         # Si aucun programme n'est actif, utiliser la consigne minimale
         # Ne jamais descendre sous la consigne minimale
         consigne = max(minimum, actives.get(identifiant, minimum))
-        print("consigne =", consigne)
+
         # Enregistrer la consigne calculée dans les données de la pièce
         piece['consigne_python'] = consigne
-    print(donnees)
+
         # 
