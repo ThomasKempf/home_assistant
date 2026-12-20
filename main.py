@@ -87,6 +87,7 @@ def main():
     etat = file.lire_etat_utilisateur(com.liste_utilisateur.option_active)
     com.liste_etat.forcer_option(etat)
     # écrire liste des pièces dans HA
+    com.netatmo.initialiser_correspondance_climate()
     liste_piece = com.liste_pieces()
     com.netatmo.actualise_temperature()
     liste_noms_pieces = [piece["name"] for piece in liste_piece]

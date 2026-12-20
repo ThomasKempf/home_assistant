@@ -5,6 +5,7 @@ from .correspondance import initialise_correspondance_pieces as _initialise
 from .temperatures import lire_temperature, actualise_temperature as _actualise
 from .home_assistant import connexion_home_assistant, commande_ha, liste_appareils as _appareils
 from .chauffage import chauffe_piece as _chauffe, liste_climats as _climats, verifier_consigne as _verifier, trouver_climate as _trouver
+from .chauffage import initialiser_correspondance_climate
 from .api import test_homestatus
 from . import config
 
@@ -42,3 +43,7 @@ def trouver_climate(nom_piece):
 def liste_climats():
     _synchroniser()
     return _climats()
+
+def initialiser_correspondance_climate():
+    _synchroniser()
+    return initialiser_correspondance_climate()
