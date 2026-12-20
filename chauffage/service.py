@@ -43,5 +43,5 @@ def actualiser_consigne(fichier='home_assistant.json', maintenant=None):
         print("consigne =", consigne)
         # Enregistrer la consigne calculée dans les données de la pièce
         piece['consigne_python'] = consigne
-
+    print(donnees)
         # 
