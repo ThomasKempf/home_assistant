@@ -110,7 +110,7 @@ def main():
             file.ecrire_etat_utilisateur(utilisateur, etat)
             demon.new_etat_actif = False
             serveur.actualiser_planning()
-        if demon.click_actualiser_json():
+        if demon.click_actualiser_json:
             file.actualiser_json()
             demon.click_actualiser_json = False
 
