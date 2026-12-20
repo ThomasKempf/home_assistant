@@ -19,7 +19,7 @@ def boucle_chauffage():
     """
 
     fichier = "home_assistant.json"
-
+    print("Boucle chauffage initialisée", flush=True)
     while True:
 
         # Récupérer l'heure actuelle
@@ -57,6 +57,12 @@ def boucle_chauffage():
         attente = (prochaine_execution - datetime.now()).total_seconds()
 
         if attente > 0:
+            print(
+                f"Prochain cycle : {prochaine_execution:%H:%M}, "
+                f"attente : {attente:.0f} secondes",
+                flush=True
+            )
+
             time.sleep(attente)
 
         # Exécuter le cycle de chauffage
@@ -99,6 +105,8 @@ def main():
     chauffage.actualiser_consigne()
     thread_chauffage = Thread(target=boucle_chauffage,daemon=True)
     thread_chauffage.start()
+    print("Thread chauffage démarré :", thread_chauffage.is_alive())
+
     print("finish initialisation")
     while True:
         utilisateur = com.liste_utilisateur.option_active
