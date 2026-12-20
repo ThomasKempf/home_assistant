@@ -61,9 +61,11 @@ def boucle_chauffage():
 
         # Exécuter le cycle de chauffage
         try:
+            print("demarre cycle chauffage")
             com.netatmo.actualise_temperature()
             chauffage.actualiser_consigne()
             chauffage.envoyer_chauffage_a_HA()
+            print("fin cycle chauffage")
 
         except Exception as e:
             print(f"Erreur actualisation chauffage : {e}")
