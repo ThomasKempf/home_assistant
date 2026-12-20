@@ -25,6 +25,7 @@ def boucle_chauffage():
             attend = True
             try:
                 print("demarre cycle chauffage", flush=True)
+                com.netatmo.actualise_temperature()
                 chauffage.actualiser_consigne()
                 chauffage.envoyer_chauffage_a_HA()
                 print("fin cycle chauffage", flush=True)
