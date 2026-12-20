@@ -5,35 +5,68 @@ from serveur import Serveur
 import argparse
 from threading import Thread
 import chauffage
-
-
 import time
-from threading import Thread
+from datetime import datetime, timedelta
+
 
 def boucle_chauffage():
     """
-    Active le chauffage toutes les 5 minutes.
+    Actualise le chauffage toutes les 5 minutes,
+    aux heures exactes : 00:00, 00:05, 00:10, etc.
+
+    Enregistre l'heure du prochain cycle dans
+    home_assistant.json -> mise_a_jour.
     """
-    intervalle = 300
-    prochaine_execution = time.monotonic()
+
+    fichier = "home_assistant.json"
 
     while True:
+
+        # Récupérer l'heure actuelle
+        maintenant = datetime.now()
+
+        # Calculer le prochain multiple de 5 minutes
+        prochaine_minute = (maintenant.minute // 5 + 1) * 5
+
+        # Construire la date du prochain cycle
+        prochaine_execution = maintenant.replace(
+            minute=0,
+            second=0,
+            microsecond=0
+        ) + timedelta(minutes=prochaine_minute)
+
+        # Enregistrer l'heure du prochain cycle dans le JSON
+        try:
+            with open(fichier, "r", encoding="utf-8") as f:
+                donnees = json.load(f)
+
+            donnees["mise_a_jour"] = prochaine_execution.strftime("%H:%M")
+
+            with open(fichier, "w", encoding="utf-8") as f:
+                json.dump(
+                    donnees,
+                    f,
+                    indent=4,
+                    ensure_ascii=False
+                )
+
+        except Exception as e:
+            print(f"Erreur mise à jour JSON : {e}")
+
+        # Attendre jusqu'à l'heure exacte
+        attente = (prochaine_execution - datetime.now()).total_seconds()
+
+        if attente > 0:
+            time.sleep(attente)
+
+        # Exécuter le cycle de chauffage
         try:
             com.netatmo.actualise_temperature()
             chauffage.actualiser_consigne()
             chauffage.envoyer_chauffage_a_HA()
-            pass
 
         except Exception as e:
             print(f"Erreur actualisation chauffage : {e}")
-
-        prochaine_execution += intervalle
-        attente = prochaine_execution - time.monotonic()
-
-        if attente > 0:
-            time.sleep(attente)
-        else:
-            print("Attention : traitement trop long, retard d'exécution")
 
 
 def main():
