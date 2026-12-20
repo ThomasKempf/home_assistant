@@ -31,7 +31,7 @@ def verifier_chauffe_dominant(fichier="home_assistant.json"):
 # APPLICATION DES CONSIGNES HOME ASSISTANT
 # ============================================================
 
-def envoyer_chauffage_a_HA(fichier="home_assistant.json", afficher: bool = False):
+def envoyer_chauffage_a_HA(fichier="home_assistant.json", afficher: bool = True):
     """
     Applique les consignes de chauffage à toutes les pièces.
 
@@ -93,6 +93,7 @@ def envoyer_chauffage_a_HA(fichier="home_assistant.json", afficher: bool = False
 
             # Envoyer la consigne à Home Assistant
             # via le package Netatmo
+            print("demande ", nom_piece, consigne)
             netatmo.chauffe_piece(
                 nom_piece,
                 float(consigne)
