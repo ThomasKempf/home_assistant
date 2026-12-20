@@ -62,8 +62,8 @@ def boucle_chauffage():
                 f"attente : {attente:.0f} secondes",
                 flush=True
             )
-
             time.sleep(attente)
+            print("Fin attente chauffage", flush=True)
 
         # Exécuter le cycle de chauffage
         try:
