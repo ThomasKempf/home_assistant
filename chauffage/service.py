@@ -15,6 +15,7 @@ def actualiser_consigne(fichier='home_assistant.json', maintenant=None):
     # Récupérer les consignes des programmes actuellement actifs
     # en fonction des utilisateurs et de l'heure actuelle
     actives = consignes_actives(donnees['utilisateur'], maintenant)
+    print("active:",actives)
 
     # Dictionnaire qui contiendra les consignes calculées pour chaque pièce
     resultat = {}
@@ -40,8 +41,8 @@ def actualiser_consigne(fichier='home_assistant.json', maintenant=None):
         # Si aucun programme n'est actif, utiliser la consigne minimale
         # Ne jamais descendre sous la consigne minimale
         consigne = max(minimum, actives.get(identifiant, minimum))
-
+        print("consigne =", consigne, nom)
         # Enregistrer la consigne calculée dans les données de la pièce
         piece['consigne_python'] = consigne
-
-        # 
+    # Enregistrer les modifications dans le fichier JSON
+    sauvegarder(fichier, donnees)
