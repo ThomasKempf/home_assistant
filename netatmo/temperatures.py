@@ -1,32 +1,46 @@
-import json
-import os
+
 from datetime import datetime
+
 from . import config
 from .pieces import temperature_piece
 
+from json_management import lire_json, modifier_json
+
+
 def lire_temperature(nom_piece, historique=1):
+
     if not isinstance(historique, int) or historique < 1:
         raise ValueError('historique doit être supérieur à 0')
+
     nom_netatmo = config.CORRESPONDANCE_PIECES.get(nom_piece)
+
     if not nom_netatmo:
-        raise ValueError(f'Aucune correspondance Netatmo pour la pièce HA : {nom_piece}')
-    mesures = temperature_piece(nom_netatmo, heures=2)['mesures'][-historique:]
+        raise ValueError(
+            f'Aucune correspondance Netatmo pour la pièce HA : {nom_piece}'
+        )
+
+    mesures = temperature_piece(
+        nom_netatmo,
+        heures=2
+    )['mesures'][-historique:]
+
     print()
-    print("mesure:",mesures)
+    print("mesure:", mesures)
+
     return list(reversed(mesures))
 
-# fonction pas efficace, n'actualiser pas assez à l'heure
+
+# Fonction pas efficace, n'actualise pas assez à l'heure
 def _actualise_temperature(fichier='home_assistant.json', afficher=True):
     """
     Actualise les températures des différentes pièces de la maison
     à partir des dernières mesures disponibles.
 
-    Les données sont lues depuis un fichier JSON, mises à jour,
-    puis sauvegardées de manière sécurisée.
+    Les données sont lues depuis le gestionnaire JSON,
+    mises à jour et sauvegardées de manière sécurisée.
 
     Args:
         fichier (str): Nom du fichier JSON à actualiser.
-                       Par défaut : 'home_assistant.json'.
         afficher (bool): Affiche les températures actualisées
                          et les éventuelles erreurs si True.
 
@@ -34,74 +48,61 @@ def _actualise_temperature(fichier='home_assistant.json', afficher=True):
         dict: Ensemble des données JSON après actualisation.
     """
 
-    # Récupère le chemin complet du fichier de configuration.
-    chemin = config.chemin_json(fichier)
+    # Récupérer les données pour connaître les pièces
+    donnees = lire_json()
 
-    # Charge les données existantes du fichier JSON.
-    with open(chemin, encoding='utf-8') as f:
-        donnees = json.load(f)
+    # Récupérer les mesures Netatmo en dehors du verrou JSON
+    mesures_pieces = {}
 
-    # Parcourt toutes les pièces définies dans la section 'maison'.
-    for nom_piece, informations in donnees['maison'].items():
+    for nom_piece in donnees['maison']:
+
         try:
-            # Récupère la dernière mesure de température de la pièce.
             mesures = lire_temperature(nom_piece, historique=1)
+
             print(nom_piece, mesures)
 
-            # Vérifie qu'une mesure est disponible.
             if mesures:
-                # Extrait la température de la dernière mesure.
+
                 temperature = mesures[0]['temperature']
 
-                # Convertit le timestamp Unix en heure locale (HH:MM).
                 date_mesure = datetime.fromtimestamp(
                     mesures[0]['timestamp']
                 ).strftime('%H:%M')
 
-                # Met à jour les informations de la pièce.
-                informations['temperature_actuel'] = temperature
-                informations['date_mesure'] = date_mesure
+                mesures_pieces[nom_piece] = {
+                    'temperature_actuel': temperature,
+                    'date_mesure': date_mesure
+                }
 
-                # Affiche la température si l'option est activée.
                 if afficher:
                     print(
                         f'{nom_piece:<25} : '
                         f'{temperature:.1f} °C à {date_mesure}'
                     )
 
-            # Signale l'absence de mesure si l'affichage est activé.
             elif afficher:
-                print(f'{nom_piece:<25} : aucune mesure disponible')
+                print(
+                    f'{nom_piece:<25} : aucune mesure disponible'
+                )
 
-        # Capture les erreurs éventuelles pour ne pas interrompre
-        # l'actualisation des autres pièces.
         except Exception as e:
-            print(f'{nom_piece:<25} : erreur - {e}')
 
-    # Prépare un fichier temporaire pour sécuriser la sauvegarde.
-    # Il est créé dans le même répertoire que le fichier original.
-    temporaire = chemin.with_suffix(chemin.suffix + '.tmp')
+            if afficher:
+                print(f'{nom_piece:<25} : erreur - {e}')
 
-    try:
-        # Écrit les données actualisées dans le fichier temporaire.
-        with open(temporaire, 'w', encoding='utf-8') as f:
-            json.dump(
-                donnees,
-                f,
-                indent=4,
-                ensure_ascii=False
-            )
+    # Modifier et sauvegarder le JSON de manière sécurisée
+    def modification(donnees):
 
-        # Remplace le fichier original par le fichier temporaire.
-        # Cette opération est atomique sur un même système de fichiers.
-        os.replace(temporaire, chemin)
+        for nom_piece, mesures in mesures_pieces.items():
 
-    finally:
-        # Supprime le fichier temporaire s'il existe encore.
-        # Cela évite de laisser des fichiers inutiles après une erreur.
-        if temporaire.exists():
-            temporaire.unlink()
+            informations = donnees['maison'].get(nom_piece)
 
-    # Retourne les données actualisées en mémoire.
+            if not isinstance(informations, dict):
+                continue
+
+            informations['temperature_actuel'] = mesures['temperature_actuel']
+            informations['date_mesure'] = mesures['date_mesure']
+
+    donnees = modifier_json(modification)
+
     return donnees
-

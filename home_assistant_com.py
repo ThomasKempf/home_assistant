@@ -1,7 +1,6 @@
 """ce fichier contient les fonctions communiquant avec home assistant"""
 
 
-import json
 import requests
 import websocket
 import json

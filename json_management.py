@@ -1,70 +1,203 @@
+
 """
-ce fichier contient les fonctions permettant de créer et modifier le main json
+Ce fichier contient les fonctions permettant de créer,
+lire et modifier le fichier principal JSON.
+
+La lecture et l'écriture sont centralisées dans des fonctions
+globales protégées par un verrou.
+
+Tous les autres fichiers peuvent importer directement
+lire_json et ecrire_json.
 """
 
 import json
+import threading
+
 import home_assistant_com as com
+
 from copy import deepcopy
 
 
 NOM_FICHIER = "home_assistant.json"
 
-TEMPLATE_UTILISATEUR = {"etat": "absent", "evenements": {}}
+
+# ==================================================
+# GESTION GLOBALE DES ACCES AU JSON
+# ==================================================
+
+# Verrou global partagé par toutes les fonctions de ce module
+_json_lock = threading.RLock()
+
+
+def lire_json():
+    """
+    Lit le fichier JSON.
+
+    Si une autre fonction utilise déjà le fichier,
+    attend automatiquement que celle-ci ait terminé.
+
+    :return: Contenu complet du JSON.
+    """
+
+    with _json_lock:
+
+        with open(NOM_FICHIER, "r", encoding="utf-8") as fichier:
+            return json.load(fichier)
+
+
+def ecrire_json(donnees):
+    """
+    Écrit le contenu complet du JSON.
+
+    Si une autre fonction utilise déjà le fichier,
+    attend automatiquement que celle-ci ait terminé.
+    """
+
+    with _json_lock:
+
+        with open(NOM_FICHIER, "w", encoding="utf-8") as fichier:
+
+            json.dump(
+                donnees,
+                fichier,
+                indent=4,
+                ensure_ascii=False
+            )
+
+
+def modifier_json(fonction):
+    """
+    Effectue une opération complète et sécurisée :
+
+    1. Lecture du JSON
+    2. Modification des données
+    3. Écriture du JSON
+
+    L'ensemble est protégé par le même verrou.
+
+    Évite les pertes de modifications lorsque plusieurs
+    fonctions souhaitent modifier le fichier simultanément.
+    """
+
+    with _json_lock:
+
+        # Lecture
+        with open(NOM_FICHIER, "r", encoding="utf-8") as fichier:
+            donnees = json.load(fichier)
+
+        # Modification
+        fonction(donnees)
+
+        # Écriture
+        with open(NOM_FICHIER, "w", encoding="utf-8") as fichier:
+
+            json.dump(
+                donnees,
+                fichier,
+                indent=4,
+                ensure_ascii=False
+            )
+
+
+# ==================================================
+# TEMPLATES JSON
+# ==================================================
+
+TEMPLATE_UTILISATEUR = {
+    "etat": "absent",
+    "evenements": {}
+}
+
+
 TEMPLATE_PIECES = {
-                "id": None,
-                "statue": "dominant",
-                "consigne_mini": 7,
-                "temperature_actuel": None,
-                "date_mesure": None,
-                "consigne_python": None,
-                "chauffe": False,
-                "manuel": False,
-                "manuel_fin": None, # date / heur fin forcage
-                "manuel_consigne": 7
-            }
+    "id": None,
+    "statue": "dominant",
+    "consigne_mini": 7,
+    "temperature_actuel": None,
+    "date_mesure": None,
+    "consigne_python": None,
+    "chauffe": False,
+    "manuel": False,
+    "manuel_fin": None,
+    "manuel_consigne": 7
+}
+
 
 TEMPLATE_GLOBAL = {
-            "mise_a_jour":"00:00",
-            "utilisateur": {},
-            "maison": {},
-        }
+    "mise_a_jour": "00:00",
+    "utilisateur": {},
+    "maison": {},
+}
 
+
+# ==================================================
+# CLASSE JSON MANAGER
+# ==================================================
 
 class JsonManager:
+
     def __init__(self):
+
         if not self.check_json():
             self.creation_json()
 
+    # ==================================================
+    # VERIFICATION DU JSON
+    # ==================================================
 
     def check_json(self) -> bool:
         """
-        Vérifie si le fichier JSON existe et contient les clés nécessaires.
-        Si le fichier n'existe pas, il est créé avec des valeurs par défaut.
+        Vérifie si le fichier JSON existe et est valide.
         """
+
         try:
-            with open(NOM_FICHIER, "r") as fichier:
-                return True
+            lire_json()
+            return True
+
         except (FileNotFoundError, ValueError):
             return False
 
+    # ==================================================
+    # CREATION DU JSON
+    # ==================================================
 
     def creation_json(self) -> None:
         """
-        Crée un fichier JSON vide pour stocker les informations de l'utilisateur.
+        Crée le fichier JSON avec les valeurs par défaut.
+
+        Récupère les utilisateurs et les pièces depuis
+        Home Assistant.
         """
-        # création de la structure de base du fichier JSON
+
+        # Création de la structure de base
         ha = deepcopy(TEMPLATE_GLOBAL)
-        # récupération de la liste des utilisateurs depuis Home Assistant
+
+        # Récupération des utilisateurs
         liste_utilisateur = com.Liste_deroulante("utilisateur")
-        for nom in enumerate(liste_utilisateur.liste_options()):
-            ha['utilisateur'][nom[1]] = deepcopy(TEMPLATE_UTILISATEUR)
-        # récupération de la liste des pièces depuis Home Assistant
+
+        for nom in liste_utilisateur.liste_options():
+
+            ha["utilisateur"][nom] = deepcopy(
+                TEMPLATE_UTILISATEUR
+            )
+
+        # Récupération des pièces
         for area in com.liste_pieces():
-            ha['maison'][area['name']] = deepcopy(TEMPLATE_PIECES)
-            ha['maison'][area['name']]["id"] = area['area_id']
-        # écriture du fichier JSON
-        with open(NOM_FICHIER, "w") as fichier:
-            json.dump(ha, fichier, indent=4)
+
+            nom_piece = area["name"]
+
+            ha["maison"][nom_piece] = deepcopy(
+                TEMPLATE_PIECES
+            )
+
+            ha["maison"][nom_piece]["id"] = area["area_id"]
+
+        # Écriture
+        ecrire_json(ha)
+
+    # ==================================================
+    # LECTURE ETAT UTILISATEUR
+    # ==================================================
 
     def lire_etat_utilisateur(self, utilisateur: str) -> str:
         """
@@ -73,42 +206,45 @@ class JsonManager:
         :param utilisateur: Nom de l'utilisateur.
         :return: État de l'utilisateur.
         """
-        with open(NOM_FICHIER, "r") as fichier:
-            data = json.load(fichier)
-            return data["utilisateur"][utilisateur]["etat"]
 
+        donnees = lire_json()
+
+        return donnees["utilisateur"][utilisateur]["etat"]
+
+    # ==================================================
+    # ECRITURE ETAT UTILISATEUR
+    # ==================================================
 
     def ecrire_etat_utilisateur(self, utilisateur: str, etat: str) -> None:
         """
         Modifie l'état d'un utilisateur dans le fichier JSON.
-
-        :param utilisateur: Nom de l'utilisateur.
-        :param etat: Nouvel état de l'utilisateur.
         """
-        with open(NOM_FICHIER, "r", encoding="utf-8") as fichier:
-            data = json.load(fichier)
-        data["utilisateur"][utilisateur]["etat"] = etat
-        with open(NOM_FICHIER, "w", encoding="utf-8") as fichier:
-            json.dump(data, fichier, indent=4, ensure_ascii=False)
 
+        def modification(donnees):
 
-def modifier_mise_a_jour(valeur):
-    """
-    Modifie uniquement la clé 'mise_a_jour'
-    dans home_assistant.json.
-    """
+            donnees["utilisateur"][utilisateur]["etat"] = etat
 
-    # Charger le JSON
-    with open(NOM_FICHIER, "r", encoding="utf-8") as fichier:
-        donnees = json.load(fichier)
+        modifier_json(modification)
 
-    # Modifier la valeur
-    donnees["mise_a_jour"] = valeur
+    # ==================================================
+    # MODIFICATION MISE A JOUR
+    # ==================================================
 
-    # Sauvegarder le JSON
-    with open(NOM_FICHIER, "w", encoding="utf-8") as fichier:
-        json.dump(donnees, fichier, indent=4, ensure_ascii=False)
+    def modifier_mise_a_jour(self, valeur):
+        """
+        Modifie uniquement la clé 'mise_a_jour'
+        dans home_assistant.json.
+        """
 
+        def modification(donnees):
+
+            donnees["mise_a_jour"] = valeur
+
+        modifier_json(modification)
+
+    # ==================================================
+    # ACTUALISATION DU JSON
+    # ==================================================
 
     def actualiser_json(self):
         """
@@ -120,74 +256,52 @@ def modifier_mise_a_jour(valeur):
         - Conserve toutes les données existantes.
         """
 
-        # ==================================================
-        # 1. RECUPERATION DES DONNEES HOME ASSISTANT
-        # ==================================================
-
+        # Récupération des données Home Assistant
         liste_utilisateur = com.Liste_deroulante("utilisateur")
+
         utilisateurs_ha = liste_utilisateur.liste_options()
 
         liste_pieces = com.liste_pieces()
 
-        # ==================================================
-        # 2. CHARGEMENT DU JSON
-        # ==================================================
+        # Modification sécurisée
+        def modification(ha):
 
-        with open(NOM_FICHIER, "r", encoding="utf-8") as fichier:
-            ha = json.load(fichier)
+            # ==========================================
+            # 1. CLES GLOBALES
+            # ==========================================
 
-        # ==================================================
-        # 3. VERIFICATION DES CLES GLOBALES
-        # ==================================================
+            for cle, valeur in TEMPLATE_GLOBAL.items():
 
-        for cle, valeur in TEMPLATE_GLOBAL.items():
+                if cle not in ha:
+                    ha[cle] = deepcopy(valeur)
 
-            # Ajouter uniquement les clés absentes
-            if cle not in ha:
-                ha[cle] = deepcopy(valeur)
+            # ==========================================
+            # 2. UTILISATEURS
+            # ==========================================
 
-        # ==================================================
-        # 4. VERIFICATION DES UTILISATEURS
-        # ==================================================
+            for nom in utilisateurs_ha:
 
-        for nom in utilisateurs_ha:
+                if nom not in ha["utilisateur"]:
 
-            # Si l'utilisateur n'existe pas dans le JSON
-            if nom not in ha["utilisateur"]:
+                    ha["utilisateur"][nom] = deepcopy(
+                        TEMPLATE_UTILISATEUR
+                    )
 
-                # Créer l'utilisateur avec son template
-                ha["utilisateur"][nom] = deepcopy(
-                    TEMPLATE_UTILISATEUR
-                )
+            # ==========================================
+            # 3. PIECES
+            # ==========================================
 
-        # ==================================================
-        # 5. VERIFICATION DES PIECES
-        # ==================================================
+            for area in liste_pieces:
 
-        for area in liste_pieces:
+                nom_piece = area["name"]
+                id_piece = area["area_id"]
 
-            nom_piece = area["name"]
-            id_piece = area["area_id"]
+                if nom_piece not in ha["maison"]:
 
-            # Si la pièce n'existe pas dans le JSON
-            if nom_piece not in ha["maison"]:
+                    ha["maison"][nom_piece] = deepcopy(
+                        TEMPLATE_PIECES
+                    )
 
-                # Créer la pièce avec son template
-                ha["maison"][nom_piece] = deepcopy(
-                    TEMPLATE_PIECES
-                )
+                    ha["maison"][nom_piece]["id"] = id_piece
 
-                # Attribuer l'identifiant Home Assistant
-                ha["maison"][nom_piece]["id"] = id_piece
-
-        # ==================================================
-        # 6. SAUVEGARDE DU JSON
-        # ==================================================
-
-        with open(NOM_FICHIER, "w", encoding="utf-8") as fichier:
-            json.dump(
-                ha,
-                fichier,
-                indent=4,
-                ensure_ascii=False
-            )
+        modifier_json(modification)

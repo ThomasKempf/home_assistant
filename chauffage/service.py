@@ -1,66 +1,67 @@
-from datetime import datetime
-from .fichiers import charger, sauvegarder
-from .evenements import consignes_actives
-from .chauffage import calculer_chauffe
-import json
-import os
+
 from datetime import datetime
 
-from pathlib import Path
-import home_assistant_com as com  # Module contenant lire_tous_les_etats()
+from .evenements import consignes_actives
+from .chauffage import calculer_chauffe
+
+from json_management import lire_json, modifier_json
+
+import home_assistant_com as com
 
 
 def actualiser_consigne(fichier='home_assistant.json', maintenant=None):
+    """
+    Actualise les consignes de chauffage de toutes les pièces.
+    """
 
-    # Si aucune date n'est fournie, utiliser la date et l'heure actuelles
     if maintenant is None:
         maintenant = datetime.now()
 
-    # Charger les données du fichier JSON
-    donnees = charger(fichier)
+    def modification(donnees):
 
-    # Récupérer les consignes des programmes actuellement actifs
-    # en fonction des utilisateurs et de l'heure actuelle
-    actives = consignes_actives(donnees['utilisateur'], maintenant)
-    print("active:",actives)
+        # Récupérer les consignes des programmes actifs
+        actives = consignes_actives(
+            donnees['utilisateur'],
+            maintenant
+        )
 
-    # Dictionnaire qui contiendra les consignes calculées pour chaque pièce
-    resultat = {}
+        print("active:", actives)
 
-    # Parcourir toutes les pièces de la maison
-    for nom, piece in donnees['maison'].items():
+        # Parcourir toutes les pièces
+        for nom, piece in donnees['maison'].items():
 
-        if piece['manuel']:
-            piece['consigne_python'] = piece['manuel_consigne']
-            continue
+            if not isinstance(piece, dict):
+                continue
 
-        # Ignorer les éléments qui ne sont pas des dictionnaires
-        if not isinstance(piece, dict):
-            continue
+            # Gestion du mode manuel
+            if piece.get('manuel', False):
+                piece['consigne_python'] = piece['manuel_consigne']
+                continue
 
-        # Récupérer l'identifiant de la pièce sous forme de chaîne
-        identifiant = str(piece.get('id', ''))
+            # Identifiant de la pièce
+            identifiant = str(piece.get('id', ''))
 
-        # Récupérer la consigne minimale de la pièce
-        # Si elle est absente ou invalide, utiliser 7 °C
-        try:
-            minimum = float(piece.get('consigne_mini', 7))
-        except (TypeError, ValueError):
-            minimum = 7.0
+            # Consigne minimale
+            try:
+                minimum = float(piece.get('consigne_mini', 7))
+            except (TypeError, ValueError):
+                minimum = 7.0
 
-        # Récupérer la consigne du programme actif pour cette pièce
-        # Si aucun programme n'est actif, utiliser la consigne minimale
-        # Ne jamais descendre sous la consigne minimale
-        consigne = max(minimum, actives.get(identifiant, minimum))
-        print("consigne =", consigne, nom)
-        # Enregistrer la consigne calculée dans les données de la pièce
-        piece['consigne_python'] = consigne
-    # actualiser l'état de chauffe
-    calculer_chauffe(donnees['maison'])
-    # Enregistrer les modifications dans le fichier JSON
-    sauvegarder(fichier, donnees)
+            # Calcul de la consigne
+            consigne = max(
+                minimum,
+                actives.get(identifiant, minimum)
+            )
 
+            print("consigne =", consigne, nom)
 
+            piece['consigne_python'] = consigne
+
+        # Actualiser l'état de chauffe
+        calculer_chauffe(donnees['maison'])
+
+    # Lecture, modification et sauvegarde sécurisées
+    modifier_json(modification)
 
 
 def actualise_temperature(fichier='home_assistant.json', afficher=True):
@@ -69,13 +70,7 @@ def actualise_temperature(fichier='home_assistant.json', afficher=True):
     avec une seule requête Home Assistant.
     """
 
-    # Charger le fichier JSON
-    chemin = Path(__file__).resolve().parent.parent / "home_assistant.json"
-
-    with open(chemin, encoding='utf-8') as f:
-        donnees = json.load(f)
-
-    # Récupérer tous les états Home Assistant en une seule requête
+    # Récupérer tous les états Home Assistant
     etats = com.lire_tous_les_etats()
 
     # Indexer les entités par identifiant
@@ -85,127 +80,116 @@ def actualise_temperature(fichier='home_assistant.json', afficher=True):
         if isinstance(etat, dict) and 'entity_id' in etat
     }
 
-    # Parcourir toutes les pièces
-    for nom_piece, informations in donnees['maison'].items():
+    def modification(donnees):
 
-        if not isinstance(informations, dict):
-            continue
+        # Parcourir toutes les pièces
+        for nom_piece, informations in donnees['maison'].items():
 
-        try:
-            # Construire l'identifiant du thermostat
-            # à partir de l'identifiant de la pièce
-            identifiant = informations.get('id')
+            if not isinstance(informations, dict):
+                continue
 
-            if not identifiant:
-                raise ValueError("Identifiant de pièce absent")
+            try:
+                # Identifiant de la pièce
+                identifiant = informations.get('id')
 
-            entity_id = f"climate.{identifiant}_{identifiant}"
+                if not identifiant:
+                    raise ValueError("Identifiant de pièce absent")
 
-            # Rechercher le thermostat dans les états
-            thermostat = entites.get(entity_id)
+                # Identifiant du thermostat
+                entity_id = f"climate.{identifiant}_{identifiant}"
 
-            if thermostat is None:
-                raise ValueError(
-                    f"Thermostat introuvable : {entity_id}"
-                )
+                # Rechercher le thermostat
+                thermostat = entites.get(entity_id)
 
-            # Lire la température actuelle
-            temperature = thermostat.get(
-                'attributes', {}
-            ).get('current_temperature')
+                if thermostat is None:
+                    raise ValueError(
+                        f"Thermostat introuvable : {entity_id}"
+                    )
 
-            if temperature is None:
-                raise ValueError(
-                    "Température indisponible"
-                )
+                # Lire la température actuelle
+                temperature = thermostat.get(
+                    'attributes', {}
+                ).get('current_temperature')
 
-            temperature = float(temperature)
+                if temperature is None:
+                    raise ValueError("Température indisponible")
 
-            # Récupérer la date de mise à jour de l'entité
-            date_ha = thermostat.get('last_updated')
+                temperature = float(temperature)
 
-            if date_ha:
-                date_mesure = datetime.fromisoformat(
-                    date_ha.replace('Z', '+00:00')
-                ).astimezone().strftime('%H:%M')
-            else:
-                date_mesure = None
+                # Date de mise à jour Home Assistant
+                date_ha = thermostat.get('last_updated')
 
-            # Actualiser les données
-            informations['temperature_actuel'] = temperature
-            informations['date_mesure'] = date_mesure
+                if date_ha:
+                    date_mesure = datetime.fromisoformat(
+                        date_ha.replace('Z', '+00:00')
+                    ).astimezone().strftime('%H:%M')
+                else:
+                    date_mesure = None
 
-            if afficher:
-                print(
-                    f"{nom_piece:<25} : "
-                    f"{temperature:.1f} °C à {date_mesure}"
-                )
+                # Actualiser les données
+                informations['temperature_actuel'] = temperature
+                informations['date_mesure'] = date_mesure
 
-        except Exception as erreur:
-            if afficher:
-                print(
-                    f"{nom_piece:<25} : erreur - {erreur}"
-                )
+                if afficher:
+                    print(
+                        f"{nom_piece:<25} : "
+                        f"{temperature:.1f} °C à {date_mesure}"
+                    )
 
-    # Sauvegarde atomique
-    temporaire = chemin.with_suffix(chemin.suffix + '.tmp')
+            except Exception as erreur:
 
-    try:
-        with open(temporaire, 'w', encoding='utf-8') as f:
-            json.dump(
-                donnees,
-                f,
-                indent=4,
-                ensure_ascii=False
-            )
+                if afficher:
+                    print(
+                        f"{nom_piece:<25} : erreur - {erreur}"
+                    )
 
-        os.replace(temporaire, chemin)
-
-    finally:
-        if temporaire.exists():
-            temporaire.unlink()
-
-    return donnees
-
+    # Modification et sauvegarde sécurisées
+    return modifier_json(modification)
 
 
 def actualise_mode_manuel(fichier='home_assistant.json') -> bool:
+    """
+    Vérifie si les modes manuels sont terminés.
+    Désactive automatiquement les modes expirés.
+    """
 
-    # Récupérer la date et l'heure actuelles
     maintenant = datetime.now()
 
-    # Charger le fichier JSON
-    donnees = charger(fichier)
+    modification_effectuee = False
 
-    modification = False
+    def modification(donnees):
 
-    # Parcourir toutes les pièces
-    for nom, piece in donnees['maison'].items():
+        nonlocal modification_effectuee
 
-        if not isinstance(piece, dict):
-            continue
+        # Parcourir toutes les pièces
+        for nom, piece in donnees['maison'].items():
 
-        # Ignorer les pièces sans mode manuel actif
-        if not piece.get('manuel', False):
-            continue
+            if not isinstance(piece, dict):
+                continue
 
-        # Récupérer la date de fin
-        date_fin = piece.get('manuel_fin')
+            # Ignorer les pièces sans mode manuel actif
+            if not piece.get('manuel', False):
+                continue
 
-        if not date_fin:
-            continue
+            # Récupérer la date de fin
+            date_fin = piece.get('manuel_fin')
 
-        # Convertir la date JSON en datetime
-        fin = datetime.fromisoformat(date_fin)
+            if not date_fin:
+                continue
 
-        # Vérifier si le mode manuel est terminé
-        if maintenant >= fin:
+            # Convertir la date
+            fin = datetime.fromisoformat(date_fin)
 
-            piece['manuel'] = False
-            modification = True
+            # Vérifier si le mode manuel est terminé
+            if maintenant >= fin:
 
-            print(f"{nom} : mode manuel terminé")
+                piece['manuel'] = False
 
-    # Enregistrer les modifications
-    sauvegarder(fichier, donnees)
-    return modification
+                modification_effectuee = True
+
+                print(f"{nom} : mode manuel terminé")
+
+    # Modification et sauvegarde sécurisées
+    modifier_json(modification)
+
+    return modification_effectuee

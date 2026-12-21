@@ -1,4 +1,4 @@
-import json
+from json_management import lire_json, ecrire_json
 
 
 class GestionFichiers:
@@ -13,8 +13,7 @@ class GestionFichiers:
             )
 
         try:
-            with self.fichier_maison.open("r", encoding="utf-8") as fichier:
-                data = json.load(fichier)
+            data = lire_json()
         except Exception as erreur:
             raise RuntimeError(
                 f"Impossible de lire home_assistant.json : {erreur}"
@@ -28,17 +27,3 @@ class GestionFichiers:
 
         if not isinstance(data.get("maison"), dict):
             raise ValueError("La clé 'maison' doit contenir un objet JSON.")
-
-    def charger_maison(self):
-        with self.fichier_maison.open("r", encoding="utf-8") as fichier:
-            return json.load(fichier)
-
-    def sauvegarder_maison(self, data):
-        # Écriture temporaire puis remplacement : évite un JSON partiellement écrit.
-        temporaire = self.fichier_maison.with_suffix(
-            self.fichier_maison.suffix + ".tmp"
-        )
-        with temporaire.open("w", encoding="utf-8") as fichier:
-            json.dump(data, fichier, indent=4, ensure_ascii=False)
-            fichier.write("\n")
-        temporaire.replace(self.fichier_maison)

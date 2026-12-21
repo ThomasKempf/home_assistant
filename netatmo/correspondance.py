@@ -1,4 +1,4 @@
-import json
+from json_management import lire_json
 from . import config
 from .home_assistant import connexion_home_assistant, commande_ha
 from .pieces import liste_pieces
@@ -14,8 +14,11 @@ def initialise_correspondance_pieces(fichier='home_assistant.json', afficher=Fal
     zones_dict = {z['area_id']: z['name'] for z in zones if z.get('area_id') and z.get('name')}
     noms_pieces_json = {}
     try:
-        with open(config.chemin_json(fichier), encoding='utf-8') as f:
-            noms_pieces_json = {nom.casefold(): nom for nom in json.load(f).get('maison', {})}
+        donnees = lire_json()
+        noms_pieces_json = {
+            nom.casefold(): nom
+            for nom in donnees.get('maison', {})
+        }
     except FileNotFoundError:
         pass
     correspondance = {}
