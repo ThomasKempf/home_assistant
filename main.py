@@ -34,7 +34,7 @@ def boucle_chauffage(serveur):
                 print(f"Erreur actualisation chauffage : {e}")
         elif attend == True:
             print("attend 10s", time.time())
-            time.sleep(10)
+            time.sleep(4)
             if time.time() >= prochain_temps:
                 attend = False
                 pass
