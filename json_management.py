@@ -92,6 +92,24 @@ class JsonManager:
             json.dump(data, fichier, indent=4, ensure_ascii=False)
 
 
+def modifier_mise_a_jour(valeur):
+    """
+    Modifie uniquement la clé 'mise_a_jour'
+    dans home_assistant.json.
+    """
+
+    # Charger le JSON
+    with open(NOM_FICHIER, "r", encoding="utf-8") as fichier:
+        donnees = json.load(fichier)
+
+    # Modifier la valeur
+    donnees["mise_a_jour"] = valeur
+
+    # Sauvegarder le JSON
+    with open(NOM_FICHIER, "w", encoding="utf-8") as fichier:
+        json.dump(donnees, fichier, indent=4, ensure_ascii=False)
+
+
     def actualiser_json(self):
         """
         Synchronise la structure du JSON avec Home Assistant.

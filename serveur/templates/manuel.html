@@ -1,70 +1,998 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Contrôle manuel du chauffage</title>
-<style>
-:root{color-scheme:dark;--fond:#0c0d11;--carte:#292c36;--texte:#f7f7fa;--muted:#a4aabb;--bleu:#5286f6}
-*{box-sizing:border-box}body{margin:0;background:var(--fond);color:var(--texte);font-family:system-ui,Arial,sans-serif}main{max-width:760px;margin:auto}h1{font-size:1.7rem;margin:0;padding:26px 22px;border-bottom:1px solid #252831}.room{display:flex;align-items:center;gap:16px;padding:22px 20px;border-bottom:1px solid #292b34;min-height:128px}.room-icon{width:76px;height:76px;border-radius:22px;background:#24262d;display:grid;place-items:center;flex-shrink:0;font-size:32px;color:#e2e4ea;position:relative}.room-icon.heating{background:#332217;color:#ff922e}.room-icon.heating:after{content:'♨';position:absolute;right:-4px;top:-7px;border-radius:50%;background:#ff8a24;color:white;font-size:20px;width:27px;height:27px;text-align:center}.room-info{flex:1;min-width:0}.room-name{font-size:1.2rem;font-weight:700;overflow-wrap:anywhere}.room-temp{font-size:1.15rem;margin-top:5px;color:#ddd}.setpoint{border:0;background:#2e313b;color:#c3c8d3;border-radius:18px;min-width:83px;min-height:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;font:inherit}.setpoint.manual{background:var(--bleu);color:white}.target{font-size:26px;line-height:1}.setpoint-value{font-size:16px}.empty{padding:25px;color:var(--muted)}.overlay{display:none;position:fixed;inset:0;background:#000b;z-index:10;align-items:flex-end;justify-content:center}.overlay.open{display:flex}.dialog{background:var(--carte);width:min(100%,650px);border-radius:25px 25px 0 0;padding:24px 22px 30px;max-height:95dvh;overflow-y:auto}.dialog h2{margin:0 0 25px;font-size:1.4rem}.control{display:flex;align-items:center;justify-content:center;gap:22px;margin:20px 0 10px}.control button{width:54px;height:54px;border-radius:50%;background:transparent;border:2px solid #778096;color:white;font-size:30px;cursor:pointer}.value{font-size:3.4rem;font-weight:750;min-width:150px;text-align:center}.caption{text-align:center;color:#7ea5ff;margin-bottom:25px}.field{display:grid;gap:8px;margin:16px 0}.field label{color:#c5cad6}.field input{width:100%;padding:13px;background:#191d27;color:white;border:1px solid #626a7d;border-radius:10px;font:inherit}.actions{display:flex;gap:12px;margin-top:24px}.actions button{flex:1;padding:15px 10px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer}.save{background:var(--bleu);color:white}.cancel{background:#474d5b;color:white}.error{color:#ff9999;min-height:22px}.actions button:disabled{opacity:.5}@media(max-width:420px){.room{padding:18px 12px;gap:12px}.room-icon{width:62px;height:66px;border-radius:17px}.room-name{font-size:1.05rem}.setpoint{min-width:72px;min-height:70px}.dialog{padding:20px 16px 26px}}
-</style>
-</head>
-<body><main><h1>Contrôle manuel</h1><div id="pieces"><div class="empty">Chargement…</div></div></main>
-<div class="overlay" id="overlay" aria-hidden="true"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="titre"><h2 id="titre">Contrôle manuel</h2><div class="control"><button type="button" id="moins" aria-label="Diminuer de 0,5 degré">−</button><div class="value" id="valeur">19,0°</div><button type="button" id="plus" aria-label="Augmenter de 0,5 degré">+</button></div><div class="caption">Contrôle manuel</div><div class="field"><label for="fin">Date et heure de fin</label><input type="datetime-local" id="fin" required></div><div class="error" id="erreur" role="alert"></div><div class="actions"><button class="cancel" type="button" id="annuler">Annuler</button><button class="save" type="button" id="enregistrer">Enregistrer</button></div></section></div>
-<script>
-const API_BASE = "{{ '/flask' if config.MODE == 'L' else '' }}";
-const $ = id => document.getElementById(id);
-let nomActuel = null, consigne = 19;
-function dateLocale(date){const d = new Date(date.getTime()-date.getTimezoneOffset()*60000);return d.toISOString().slice(0,16)}
-function nombre(v){return v===null||v===undefined||v===''||!Number.isFinite(Number(v))?'--':Number(v).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})}
-function element(tag,classe,texte){const e=document.createElement(tag);if(classe)e.className=classe;if(texte!==undefined)e.textContent=texte;return e}
-async function charger(){try{const r=await fetch(API_BASE+'/api/manuel');const d=await r.json();if(!r.ok||!d.success)throw Error(d.message||'Erreur de chargement');const liste=$('pieces');liste.replaceChildren();for(const p of d.pieces){const ligne=element('div','room');const icone=element('div','room-icon'+(p.chauffe?' heating':''),'♨');const info=element('div','room-info');info.append(element('div','room-name',p.nom),element('div','room-temp',nombre(p.temperature_actuel)+' °C'));const bouton=element('button','setpoint'+(p.manuel?' manual':''));bouton.type='button';bouton.setAttribute('aria-label','Régler '+p.nom);bouton.append(element('span','target','◎'),element('span','setpoint-value',nombre(p.manuel ? p.manuel_consigne : p.consigne_python)+'°'));
-bouton.addEventListener("click", async () => {
 
-    // Si le mode manuel est désactivé,
-    // ouvrir la fenêtre de configuration.
-    if (!p.manuel) {
-        ouvrir(p);
-        return;
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Contrôle manuel du chauffage</title>
+
+<style>
+:root {
+    color-scheme: dark;
+    --fond: #0c0d11;
+    --carte: #292c36;
+    --texte: #f7f7fa;
+    --muted: #a4aabb;
+    --bleu: #5286f6;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--fond);
+    color: var(--texte);
+    font-family: system-ui, Arial, sans-serif;
+}
+
+main {
+    max-width: 760px;
+    margin: auto;
+}
+
+h1 {
+    font-size: 1.7rem;
+    margin: 0;
+    padding: 26px 22px;
+    border-bottom: 1px solid #252831;
+}
+
+/* ==================================================
+   AFFICHAGE DES PIECES
+   ================================================== */
+
+.room {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 20px;
+    border-bottom: 1px solid #292b34;
+    min-height: 128px;
+    cursor: pointer;
+}
+
+.room:hover {
+    background: #171a22;
+}
+
+.room:focus-visible {
+    outline: 2px solid var(--bleu);
+    outline-offset: -2px;
+}
+
+.room-icon {
+    width: 76px;
+    height: 76px;
+    border-radius: 22px;
+    background: #24262d;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-size: 32px;
+    color: #e2e4ea;
+    position: relative;
+}
+
+.room-icon.heating {
+    background: #332217;
+    color: #ff922e;
+}
+
+.room-icon.heating::after {
+    content: "♨";
+    position: absolute;
+    right: -4px;
+    top: -7px;
+    border-radius: 50%;
+    background: #ff8a24;
+    color: white;
+    font-size: 20px;
+    width: 27px;
+    height: 27px;
+    text-align: center;
+}
+
+.room-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.room-name {
+    font-size: 1.2rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.room-temp {
+    font-size: 1.15rem;
+    margin-top: 5px;
+    color: #ddd;
+}
+
+/* Date de fin du forçage */
+
+.room-manual-end {
+    margin-top: 8px;
+    font-size: 0.85rem;
+    color: #7ea5ff;
+    line-height: 1.4;
+}
+
+/* ==================================================
+   BOUTON DE CONSIGNE
+   ================================================== */
+
+.setpoint {
+    border: 0;
+    background: #2e313b;
+    color: #c3c8d3;
+    border-radius: 18px;
+    min-width: 83px;
+    min-height: 80px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    font: inherit;
+}
+
+.setpoint.manual {
+    background: var(--bleu);
+    color: white;
+}
+
+.target {
+    font-size: 26px;
+    line-height: 1;
+}
+
+.setpoint-value {
+    font-size: 16px;
+}
+
+.empty {
+    padding: 25px;
+    color: var(--muted);
+}
+
+/* ==================================================
+   FENETRE DE FORCAGE
+   ================================================== */
+
+.overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000b;
+    z-index: 10;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.overlay.open {
+    display: flex;
+}
+
+.dialog {
+    background: var(--carte);
+    width: min(100%, 650px);
+    border-radius: 25px 25px 0 0;
+    padding: 24px 22px 30px;
+    max-height: 95dvh;
+    overflow-y: auto;
+}
+
+.dialog h2 {
+    margin: 0 0 25px;
+    font-size: 1.4rem;
+}
+
+.control {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    margin: 20px 0 10px;
+}
+
+.control button {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: transparent;
+    border: 2px solid #778096;
+    color: white;
+    font-size: 30px;
+    cursor: pointer;
+}
+
+.value {
+    font-size: 3.4rem;
+    font-weight: 750;
+    min-width: 150px;
+    text-align: center;
+}
+
+.caption {
+    text-align: center;
+    color: #7ea5ff;
+    margin-bottom: 25px;
+}
+
+.field {
+    display: grid;
+    gap: 8px;
+    margin: 16px 0;
+}
+
+.field label {
+    color: #c5cad6;
+}
+
+.field input {
+    width: 100%;
+    padding: 13px;
+    background: #191d27;
+    color: white;
+    border: 1px solid #626a7d;
+    border-radius: 10px;
+    font: inherit;
+}
+
+.actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.actions button {
+    flex: 1;
+    padding: 15px 10px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.save {
+    background: var(--bleu);
+    color: white;
+}
+
+.cancel {
+    background: #474d5b;
+    color: white;
+}
+
+.error {
+    color: #ff9999;
+    min-height: 22px;
+}
+
+.actions button:disabled {
+    opacity: 0.5;
+}
+
+@media(max-width: 420px) {
+
+    .room {
+        padding: 18px 12px;
+        gap: 12px;
     }
 
-    // Si le mode manuel est actif,
-    // le désactiver immédiatement.
+    .room-icon {
+        width: 62px;
+        height: 66px;
+        border-radius: 17px;
+    }
+
+    .room-name {
+        font-size: 1.05rem;
+    }
+
+    .setpoint {
+        min-width: 72px;
+        min-height: 70px;
+    }
+
+    .dialog {
+        padding: 20px 16px 26px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<main>
+
+    <h1>Contrôle manuel</h1>
+
+    <div id="pieces">
+        <div class="empty">Chargement…</div>
+    </div>
+
+</main>
+
+<!-- ==================================================
+     FENETRE DE FORCAGE
+     ================================================== -->
+
+<div class="overlay" id="overlay" aria-hidden="true">
+
+    <section
+        class="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titre"
+    >
+
+        <h2 id="titre">Contrôle manuel</h2>
+
+        <div class="control">
+
+            <button
+                type="button"
+                id="moins"
+                aria-label="Diminuer de 0,5 degré"
+            >−</button>
+
+            <div class="value" id="valeur">19,0°</div>
+
+            <button
+                type="button"
+                id="plus"
+                aria-label="Augmenter de 0,5 degré"
+            >+</button>
+
+        </div>
+
+        <div class="caption">
+            Contrôle manuel
+        </div>
+
+        <div class="field">
+
+            <label for="fin">
+                Date et heure de fin
+            </label>
+
+            <input
+                type="datetime-local"
+                id="fin"
+                step="300"
+                required
+            >
+
+        </div>
+
+        <div
+            class="error"
+            id="erreur"
+            role="alert"
+        ></div>
+
+        <div class="actions">
+
+            <button
+                class="cancel"
+                type="button"
+                id="annuler"
+            >
+                Annuler
+            </button>
+
+            <button
+                class="save"
+                type="button"
+                id="enregistrer"
+            >
+                Enregistrer
+            </button>
+
+        </div>
+
+    </section>
+
+</div>
+
+<script>
+
+// ==================================================
+// CONFIGURATION
+// ==================================================
+
+const API_BASE = "{{ '/flask' if config.MODE == 'L' else '' }}";
+
+const $ = id => document.getElementById(id);
+
+let nomActuel = null;
+let consigne = 19;
+
+
+// ==================================================
+// FONCTIONS UTILITAIRES
+// ==================================================
+
+function dateLocale(date) {
+
+    const d = new Date(
+        date.getTime() - date.getTimezoneOffset() * 60000
+    );
+
+    return d.toISOString().slice(0, 16);
+}
+
+
+function nombre(v) {
+
+    return (
+        v === null ||
+        v === undefined ||
+        v === '' ||
+        !Number.isFinite(Number(v))
+    )
+        ? '--'
+        : Number(v).toLocaleString('fr-FR', {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1
+        });
+}
+
+
+// Afficher la date et l'heure de fin du forçage
+function afficherFinManuel(dateFin) {
+
+    if (!dateFin) {
+        return "Fin non définie";
+    }
+
+    const date = new Date(dateFin);
+
+    if (Number.isNaN(date.getTime())) {
+        return "Date invalide";
+    }
+
+    return "Forçage jusqu'au " + date.toLocaleString(
+        "fr-FR",
+        {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+        }
+    );
+}
+
+
+function element(tag, classe, texte) {
+
+    const e = document.createElement(tag);
+
+    if (classe) {
+        e.className = classe;
+    }
+
+    if (texte !== undefined) {
+        e.textContent = texte;
+    }
+
+    return e;
+}
+
+
+// ==================================================
+// CHARGEMENT DES PIECES
+// ==================================================
+
+async function charger() {
+
     try {
 
         const reponse = await fetch(
-            API_BASE + "/api/manuel",
-            {
-                method: "DELETE",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    nom: p.nom
-                })
-            }
+            API_BASE + "/api/manuel"
         );
 
         const resultat = await reponse.json();
 
         if (!reponse.ok || !resultat.success) {
-            throw new Error(resultat.message);
+            throw new Error(
+                resultat.message || "Erreur de chargement"
+            );
         }
 
-        // Actualiser immédiatement la page
-        await charger();
+        const liste = $("pieces");
+
+        liste.replaceChildren();
+
+        // Parcourir toutes les pièces du JSON
+        for (const piece of resultat.pieces) {
+
+            // ==========================================
+            // CREATION DE LA LIGNE
+            // ==========================================
+
+            const ligne = element("div", "room");
+
+            ligne.tabIndex = 0;
+
+            ligne.setAttribute("role", "button");
+
+            ligne.setAttribute(
+                "aria-label",
+                "Créer ou modifier le forçage de " + piece.nom
+            );
+
+            // Clic sur la ligne entière :
+            // ouvrir la fenêtre de forçage.
+            ligne.addEventListener("click", () => {
+
+                ouvrir(piece);
+
+            });
+
+            // Permet également l'ouverture au clavier.
+            ligne.addEventListener("keydown", event => {
+
+                if (event.target !== ligne) {
+                    return;
+                }
+
+                if (
+                    event.key === "Enter" ||
+                    event.key === " "
+                ) {
+
+                    event.preventDefault();
+
+                    ouvrir(piece);
+                }
+
+            });
+
+            // ==========================================
+            // ICONE DE CHAUFFAGE
+            // ==========================================
+
+            const icone = element(
+                "div",
+                "room-icon" + (
+                    piece.chauffe ? " heating" : ""
+                ),
+                "♨"
+            );
+
+            // ==========================================
+            // INFORMATIONS DE LA PIECE
+            // ==========================================
+
+            const info = element(
+                "div",
+                "room-info"
+            );
+
+            info.append(
+
+                element(
+                    "div",
+                    "room-name",
+                    piece.nom
+                ),
+
+                element(
+                    "div",
+                    "room-temp",
+                    nombre(piece.temperature_actuel) + " °C"
+                )
+
+            );
+
+            // Afficher la date de fin du forçage
+            // uniquement si manuel == true.
+            if (piece.manuel) {
+
+                info.append(
+                    element(
+                        "div",
+                        "room-manual-end",
+                        afficherFinManuel(piece.manuel_fin)
+                    )
+                );
+
+            }
+
+            // ==========================================
+            // BOUTON DE CONSIGNE
+            // ==========================================
+
+            const bouton = element(
+                "button",
+                "setpoint" + (
+                    piece.manuel ? " manual" : ""
+                )
+            );
+
+            bouton.type = "button";
+
+            bouton.setAttribute(
+                "aria-label",
+                "Consigne de " + piece.nom
+            );
+
+            // Afficher manuel_consigne si le forçage
+            // est actif, sinon consigne_python.
+            const consigneAffichee = piece.manuel
+                ? piece.manuel_consigne
+                : piece.consigne_python;
+
+            bouton.append(
+
+                element(
+                    "span",
+                    "target",
+                    "◎"
+                ),
+
+                element(
+                    "span",
+                    "setpoint-value",
+                    nombre(consigneAffichee) + "°"
+                )
+
+            );
+
+            // ==========================================
+            // CLIC SUR LA CONSIGNE
+            // ==========================================
+
+            bouton.addEventListener(
+                "click",
+                async event => {
+
+                    // Empêcher le clic de remonter
+                    // vers la ligne entière.
+                    event.stopPropagation();
+
+                    // Si le forçage est désactivé,
+                    // ouvrir la fenêtre.
+                    if (!piece.manuel) {
+
+                        ouvrir(piece);
+
+                        return;
+                    }
+
+                    // Si le forçage est actif,
+                    // supprimer le forçage.
+                    bouton.disabled = true;
+
+                    try {
+
+                        const reponse = await fetch(
+                            API_BASE + "/api/manuel",
+                            {
+                                method: "DELETE",
+
+                                headers: {
+                                    "Content-Type": "application/json"
+                                },
+
+                                body: JSON.stringify({
+                                    nom: piece.nom
+                                })
+                            }
+                        );
+
+                        const resultat = await reponse.json();
+
+                        if (
+                            !reponse.ok ||
+                            !resultat.success
+                        ) {
+
+                            throw new Error(
+                                resultat.message ||
+                                "Suppression impossible"
+                            );
+
+                        }
+
+                        // Recharger immédiatement
+                        // les données des pièces.
+                        await charger();
+
+                    } catch (erreur) {
+
+                        alert(erreur.message);
+
+                        bouton.disabled = false;
+
+                    }
+
+                }
+            );
+
+            // ==========================================
+            // AJOUT DE LA PIECE
+            // ==========================================
+
+            ligne.append(
+                icone,
+                info,
+                bouton
+            );
+
+            liste.append(ligne);
+
+        }
+
+        if (!resultat.pieces.length) {
+
+            liste.append(
+                element(
+                    "div",
+                    "empty",
+                    "Aucune pièce."
+                )
+            );
+
+        }
 
     } catch (erreur) {
-        alert(erreur.message);
+
+        $("pieces").textContent = erreur.message;
+
+    }
+
+}
+
+
+// ==================================================
+// AFFICHAGE DE LA CONSIGNE DANS LA FENETRE
+// ==================================================
+
+function afficher() {
+
+    $("valeur").textContent = nombre(consigne) + "°";
+
+    $("moins").disabled = consigne <= 7;
+
+    $("plus").disabled = consigne >= 30;
+
+}
+
+
+// ==================================================
+// OUVERTURE DE LA FENETRE
+// ==================================================
+
+function ouvrir(piece) {
+
+    nomActuel = piece.nom;
+
+    // Utiliser la consigne manuelle existante
+    // si un forçage est déjà actif.
+    const initial = Number(
+        piece.manuel
+            ? piece.manuel_consigne
+            : piece.consigne_python
+    );
+
+    // Limiter la consigne entre 7 et 30 °C,
+    // avec un pas de 0,5 °C.
+    consigne = Number.isFinite(initial)
+        ? Math.max(
+            7,
+            Math.min(
+                30,
+                Math.round(initial * 2) / 2
+            )
+        )
+        : 19;
+
+    $("titre").textContent = piece.nom;
+
+    // Date et heure actuelles.
+    const maintenant = new Date();
+
+    // Date minimale autorisée.
+    const minimum = new Date(
+        maintenant.getTime() + 60000
+    );
+
+    minimum.setSeconds(0, 0);
+
+    $("fin").min = dateLocale(minimum);
+
+    // Récupérer l'ancienne date de fin
+    // si un forçage existe.
+    const ancienne = piece.manuel_fin
+        ? new Date(piece.manuel_fin)
+        : null;
+
+    // Par défaut, proposer une heure plus tard.
+    const defaut = new Date(
+        maintenant.getTime() + 3600000
+    );
+
+    $("fin").value = dateLocale(
+        ancienne && ancienne > minimum
+            ? ancienne
+            : defaut
+    );
+
+    $("erreur").textContent = "";
+
+    afficher();
+
+    $("overlay").classList.add("open");
+
+    $("overlay").setAttribute(
+        "aria-hidden",
+        "false"
+    );
+
+}
+
+
+// ==================================================
+// FERMETURE DE LA FENETRE
+// ==================================================
+
+function fermer() {
+
+    $("overlay").classList.remove("open");
+
+    $("overlay").setAttribute(
+        "aria-hidden",
+        "true"
+    );
+
+    nomActuel = null;
+
+}
+
+
+// ==================================================
+// BOUTONS TEMPERATURE
+// ==================================================
+
+$("moins").addEventListener("click", () => {
+
+    consigne = Math.max(
+        7,
+        consigne - 0.5
+    );
+
+    afficher();
+
+});
+
+
+$("plus").addEventListener("click", () => {
+
+    consigne = Math.min(
+        30,
+        consigne + 0.5
+    );
+
+    afficher();
+
+});
+
+
+// ==================================================
+// ANNULATION
+// ==================================================
+
+$("annuler").addEventListener(
+    "click",
+    fermer
+);
+
+
+// Fermer la fenêtre si on clique à l'extérieur.
+$("overlay").addEventListener("click", event => {
+
+    if (event.target === $("overlay")) {
+        fermer();
     }
 
 });
-ligne.append(icone,info,bouton);liste.append(ligne)}if(!d.pieces.length)liste.append(element('div','empty','Aucune pièce.'))}catch(e){$('pieces').textContent=e.message}}
-function afficher(){ $('valeur').textContent=nombre(consigne)+'°';$('moins').disabled=consigne<=7;$('plus').disabled=consigne>=30 }
-function ouvrir(p){nomActuel=p.nom;const initial=Number(p.manuel?p.manuel_consigne:p.consigne_python);consigne=Number.isFinite(initial)?Math.max(7,Math.min(30,Math.round(initial*2)/2)):19;$('titre').textContent=p.nom;const now=new Date();const minimum=new Date(now.getTime()+60000);minimum.setSeconds(0,0);$('fin').min=dateLocale(minimum);const ancienne=p.manuel_fin?new Date(p.manuel_fin):null;const defaut=new Date(now.getTime()+3600000);$('fin').value=dateLocale(ancienne&&ancienne>minimum?ancienne:defaut);$('erreur').textContent='';afficher();$('overlay').classList.add('open');$('overlay').setAttribute('aria-hidden','false')}
-function fermer(){$('overlay').classList.remove('open');$('overlay').setAttribute('aria-hidden','true');nomActuel=null}
-$('moins').addEventListener('click',()=>{consigne=Math.max(7,consigne-.5);afficher()});$('plus').addEventListener('click',()=>{consigne=Math.min(30,consigne+.5);afficher()});$('annuler').addEventListener('click',fermer);$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))fermer()});
-$('enregistrer').addEventListener('click',async()=>{const fin=$('fin').value;if(!fin||new Date(fin).getTime()<=Date.now()){$('erreur').textContent='La date et l’heure doivent être futures.';return}const bouton=$('enregistrer');bouton.disabled=true;$('erreur').textContent='';try{const r=await fetch(API_BASE+'/api/manuel',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nom:nomActuel,manuel_consigne:consigne,manuel_fin:fin})});const d=await r.json();if(!r.ok||!d.success)throw Error(d.message||'Enregistrement impossible');fermer();await charger()}catch(e){$('erreur').textContent=e.message}finally{bouton.disabled=false}});
-// Chargement initial de la page
+
+
+// ==================================================
+// ENREGISTREMENT DU FORCAGE
+// ==================================================
+
+$("enregistrer").addEventListener(
+    "click",
+    async () => {
+
+        const fin = $("fin").value;
+
+        // Vérifier que la date est future.
+        if (
+            !fin ||
+            new Date(fin).getTime() <= Date.now()
+        ) {
+
+            $("erreur").textContent =
+                "La date et l'heure doivent être futures.";
+
+            return;
+        }
+
+        const bouton = $("enregistrer");
+
+        bouton.disabled = true;
+
+        $("erreur").textContent = "";
+
+        try {
+
+            const reponse = await fetch(
+                API_BASE + "/api/manuel",
+                {
+                    method: "PUT",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        nom: nomActuel,
+                        manuel_consigne: consigne,
+                        manuel_fin: fin
+                    })
+                }
+            );
+
+            const resultat = await reponse.json();
+
+            if (
+                !reponse.ok ||
+                !resultat.success
+            ) {
+
+                throw new Error(
+                    resultat.message ||
+                    "Enregistrement impossible"
+                );
+
+            }
+
+            // Fermer automatiquement la fenêtre.
+            fermer();
+
+            // Actualiser les pièces.
+            await charger();
+
+        } catch (erreur) {
+
+            $("erreur").textContent = erreur.message;
+
+        } finally {
+
+            bouton.disabled = false;
+
+        }
+
+    }
+);
+
+
+// ==================================================
+// CHARGEMENT INITIAL
+// ==================================================
+
 charger();
 
 
@@ -72,41 +1000,62 @@ charger();
 // CONNEXION SSE AVEC FLASK
 // ==================================================
 
-// Ouvrir une connexion permanente pour recevoir
+// Connexion permanente permettant de recevoir
 // les notifications envoyées par le serveur Flask.
 const fluxManuel = new EventSource(
     `${API_BASE}/api/planning/stream`
 );
 
 
-// Vérifier que la connexion est établie
+// Vérifier que la connexion SSE est établie.
 fluxManuel.addEventListener("connected", () => {
+
     console.log("SSE manuel : connecté");
+
 });
 
 
-// Écouter les notifications du serveur
-fluxManuel.addEventListener("planning", (event) => {
+// Recevoir les notifications du serveur.
+fluxManuel.addEventListener("planning", event => {
 
-    const donnees = JSON.parse(event.data);
+    try {
 
-    // Vérifier si le serveur demande une actualisation
-    if (donnees.action === "actualiser_manuel") {
+        const donnees = JSON.parse(event.data);
 
-        console.log("SSE manuel : actualisation demandée");
+        // Actualiser uniquement si Flask
+        // envoie l'ordre actualiser_manuel.
+        if (donnees.action === "actualiser_manuel") {
 
-        // Recharger les données des pièces
-        charger();
+            console.log(
+                "SSE manuel : actualisation demandée"
+            );
+
+            charger();
+
+        }
+
+    } catch (erreur) {
+
+        console.error(
+            "Notification SSE invalide",
+            erreur
+        );
+
     }
 
 });
 
 
-// Afficher les erreurs de connexion
+// Afficher les erreurs de connexion SSE.
 fluxManuel.onerror = () => {
-    console.log("SSE manuel : connexion interrompue");
+
+    console.log(
+        "SSE manuel : connexion interrompue"
+    );
+
 };
 
 </script>
+
 </body>
 </html>

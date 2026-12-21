@@ -49,6 +49,7 @@ class Serveur(GestionFichiers, GestionRoutes):
         """
         Demande aux navigateurs ouverts d'actualiser la page manuel.
         """
+        print("acutaliser_page_manuel")
         with self.verrou_sse:
             for client in list(self.clients_sse):
                 client.put("actualiser_manuel")

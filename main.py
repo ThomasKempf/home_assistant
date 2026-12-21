@@ -1,5 +1,6 @@
 import home_assistant_com as com
 from json_management import JsonManager
+import json_management as jsm
 import json
 from serveur import Serveur
 import argparse
@@ -23,13 +24,17 @@ def boucle_chauffage(serveur):
             print("prochain ", prochain_temps)
             attend = True
             try:
+                jsm.modifier_mise_a_jour(" en cours")
                 print("demarre cycle chauffage", flush=True)
                 chauffage.actualise_mode_manuel()
                 chauffage.actualise_temperature()
                 chauffage.actualiser_consigne()
                 chauffage.envoyer_chauffage_a_HA()
                 serveur.actualiser_page_manuel()
+                heure_prochaine = datetime.fromtimestamp(prochain_temps).strftime("%H:%M")
+                jsm.modifier_mise_a_jour(f" {heure_prochaine}")
                 print("fin cycle chauffage", flush=True)
+                # ecris dans json["mise_a_jour"] = "a 13:12" heure de la prochaine mise à jour
             except Exception as e:
                 print(f"Erreur actualisation chauffage : {e}")
         elif attend == True:

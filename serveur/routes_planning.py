@@ -354,5 +354,8 @@ class RoutesPlanning:
             return jsonify({
                 "success": True,
                 "jour": jour,
+                "mise_a_jour": data.get("mise_a_jour", ""),
                 "pieces": resultat
             })
+        
+        

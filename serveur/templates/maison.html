@@ -7,6 +7,19 @@
 <title>Vue globale du chauffage</title>
 
 <style>
+
+.mise-a-jour {
+text-align: center;
+color: #aab2bf;
+font-size: 0.9rem;
+margin-bottom: 12px;
+}
+
+#mise-a-jour {
+    color: #8ed8fa;
+    font-weight: 600;
+}
+
 :root {
     color-scheme: dark;
     --fond: #17191f;
@@ -305,7 +318,9 @@ h1 {
 <body>
 <main>
 
-    <h1>Vue globale du chauffage</h1>
+    <div class="mise-a-jour">
+        Prochaine actualisation : <span id="mise-a-jour">--</span>
+    </div>
 
     <div class="subtitle">
         Planning de chauffage de la maison
@@ -792,7 +807,7 @@ async function chargerPlanning() {
                 resultat.message || "Impossible de charger le planning."
             );
         }
-
+        $("mise-a-jour").textContent = resultat.mise_a_jour || "--";
         afficherPieces(resultat.pieces);
 
         actualiserHeureActuelle();
