@@ -18,6 +18,9 @@ TEMPLATE_PIECES = {
                 "date_mesure": None,
                 "consigne_python": None,
                 "chauffe": False,
+                "manuel": False,
+                "manuel_fin": None, # date / heur fin forcage
+                "manuel_consigne": 7
             }
 
 TEMPLATE_GLOBAL = {

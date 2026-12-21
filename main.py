@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timedelta
 
 
-def boucle_chauffage():
+def boucle_chauffage(serveur):
     """
     Active le chauffage toutes les 5 minutes.
     """
@@ -24,6 +24,8 @@ def boucle_chauffage():
             attend = True
             try:
                 print("demarre cycle chauffage", flush=True)
+                if chauffage.actualise_mode_manuel():
+                    serveur.actualiser_page_manuel()
                 chauffage.actualise_temperature()
                 chauffage.actualiser_consigne()
                 chauffage.envoyer_chauffage_a_HA()
@@ -33,6 +35,10 @@ def boucle_chauffage():
         elif attend == True:
             if time.time() >= prochain_temps:
                 attend = False
+                pass
+            if serveur.modification_manuelle:
+                attend = False
+                serveur.modification_manuelle = False
                 pass
             print("attend 10s", time.time())
             time.sleep(10)
@@ -62,10 +68,12 @@ def main():
     json_pieces = json.dumps(liste_noms_pieces, ensure_ascii=False)
     com.ecris_entitee_texte("input_text.liste_pieces",str(json_pieces))
     serveur.actualiser_planning()
-    thread_chauffage = Thread(target=boucle_chauffage,daemon=True)
+    thread_chauffage = Thread(
+        target=boucle_chauffage,
+        args=(serveur,),
+        daemon=True
+    )
     thread_chauffage.start()
-    print("Thread chauffage démarré :", thread_chauffage.is_alive())
-
     print("finish initialisation")
     while True:
         utilisateur = com.liste_utilisateur.option_active

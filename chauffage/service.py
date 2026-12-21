@@ -30,6 +30,10 @@ def actualiser_consigne(fichier='home_assistant.json', maintenant=None):
     # Parcourir toutes les pièces de la maison
     for nom, piece in donnees['maison'].items():
 
+        if piece['manuel']:
+            piece['consigne_python'] = piece['manuel_consigne']
+            continue
+
         # Ignorer les éléments qui ne sont pas des dictionnaires
         if not isinstance(piece, dict):
             continue
@@ -51,8 +55,9 @@ def actualiser_consigne(fichier='home_assistant.json', maintenant=None):
         print("consigne =", consigne, nom)
         # Enregistrer la consigne calculée dans les données de la pièce
         piece['consigne_python'] = consigne
-    # Enregistrer les modifications dans le fichier JSON
+    # actualiser l'état de chauffe
     calculer_chauffe(donnees['maison'])
+    # Enregistrer les modifications dans le fichier JSON
     sauvegarder(fichier, donnees)
 
 
@@ -161,3 +166,46 @@ def actualise_temperature(fichier='home_assistant.json', afficher=True):
             temporaire.unlink()
 
     return donnees
+
+
+
+def actualise_mode_manuel(fichier='home_assistant.json') -> bool:
+
+    # Récupérer la date et l'heure actuelles
+    maintenant = datetime.now()
+
+    # Charger le fichier JSON
+    donnees = charger(fichier)
+
+    modification = False
+
+    # Parcourir toutes les pièces
+    for nom, piece in donnees['maison'].items():
+
+        if not isinstance(piece, dict):
+            continue
+
+        # Ignorer les pièces sans mode manuel actif
+        if not piece.get('manuel', False):
+            continue
+
+        # Récupérer la date de fin
+        date_fin = piece.get('manuel_fin')
+
+        if not date_fin:
+            continue
+
+        # Convertir la date JSON en datetime
+        fin = datetime.fromisoformat(date_fin)
+
+        # Vérifier si le mode manuel est terminé
+        if maintenant >= fin:
+
+            piece['manuel'] = False
+            modification = True
+
+            print(f"{nom} : mode manuel terminé")
+
+    # Enregistrer les modifications
+    sauvegarder(fichier, donnees)
+    return modification

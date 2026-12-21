@@ -16,6 +16,7 @@ class Serveur(GestionFichiers, GestionRoutes):
         self.dossier_projet = self.dossier_application.parent
         self.dossier_templates = self.dossier_application / "templates"
         self.fichier_maison = self.dossier_projet / "home_assistant.json"
+        self.modification_manuelle = False
 
         self.verrou_json = RLock()
 
@@ -43,6 +44,16 @@ class Serveur(GestionFichiers, GestionRoutes):
             for client in list(self.clients_sse):
                 client.put("actualiser")
 
+
+    def actualiser_page_manuel(self):
+        """
+        Demande aux navigateurs ouverts d'actualiser la page manuel.
+        """
+        with self.verrou_sse:
+            for client in list(self.clients_sse):
+                client.put("actualiser_manuel")
+    
+
     def demarrer(self):
         logging.getLogger("werkzeug").setLevel(logging.ERROR)
         print("====================================")
@@ -52,6 +63,7 @@ class Serveur(GestionFichiers, GestionRoutes):
         print("Test           : http://127.0.0.1:5000/test")
         print("Test           : http://127.0.0.1:5000/maison")
         print("Test           : http://127.0.0.1:5000/config_pieces")
+        print("Test           : http://127.0.0.1:5000/manuel")
         print("====================================")
 
         self.app.run(
