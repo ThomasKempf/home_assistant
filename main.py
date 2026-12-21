@@ -25,6 +25,7 @@ def boucle_chauffage(serveur):
             attend = True
             try:
                 jsm.modifier_mise_a_jour(" en cours")
+                serveur.actualiser_planning()
                 print("demarre cycle chauffage", flush=True)
                 chauffage.actualise_mode_manuel()
                 chauffage.actualise_temperature()
