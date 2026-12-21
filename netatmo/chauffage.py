@@ -193,6 +193,7 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
 
     # Ouvrir une connexion WebSocket avec Home Assistant
     # Toutes les opérations suivantes utilisent cette même connexion
+    if afficher: print("1 ouvre une connection")
     ws = connexion_home_assistant()
 
     try:
@@ -204,6 +205,7 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
         # Rechercher l'entité climate associée au nom de la pièce
         # Exemple : "Salon" -> "climate.salon_salon"
         # Rechercher le thermostat sans tenir compte des majuscules/minuscules
+        if afficher: print("2 recherche le thermostat")
         entity_id = next(
             (
                 valeur
@@ -224,6 +226,7 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
         # ==================================================
 
         # Récupérer les informations du thermostat
+        if afficher: print("recupère etat climatique")
         etat = _etat_climate(ws, entity_id)
 
         # Mode de fonctionnement actuel
@@ -249,6 +252,7 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
 
         # Vérifier si la consigne demandée est différente
         # de la consigne actuelle d'au moins 0,01 °C
+        if afficher: print("vérifie les les consignes sont indentique")
         changer_temperature = (
             abs(float(valeur) - float(consigne)) >= 0.01
         )
@@ -284,32 +288,6 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
 
             return False
 
-
-        '''
-        test sans activer juste avec la consigne pour éviter des demandes inutiles
-
-        # ==================================================
-        # 7. ACTIVATION DU CHAUFFAGE SI NECESSAIRE
-        # ==================================================
-
-        # Si le thermostat est éteint, demander à Home Assistant
-        # de passer en mode chauffage
-        if changer_mode:
-
-            commande_ha(
-                ws,
-                5,
-                {
-                    'type': 'call_service',
-                    'domain': 'climate',
-                    'service': 'set_hvac_mode',
-                    'service_data': {
-                        'entity_id': entity_id,
-                        'hvac_mode': 'heat'
-                    }
-                }
-            )
-        '''
         # ==================================================
         # 8. ENVOI DE LA NOUVELLE CONSIGNE
         # ==================================================
@@ -317,7 +295,7 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
         # Envoyer la température uniquement si elle diffère
         # de la consigne actuellement enregistrée
         if changer_temperature:
-
+            if afficher: print("envoie la consigne")
             commande_ha(
                 ws,
                 6,
