@@ -260,6 +260,19 @@ def liste_appareils(afficher : bool = False) -> list:
         ws.close()
 
 
+def lire_tous_les_etats():
+    """Récupère tous les états Home Assistant en une seule requête."""
+
+    response = requests.get(
+        f"{HA_URL}/api/states",
+        headers=headers,
+        timeout=10
+    )
+
+    response.raise_for_status()
+
+    return response.json()
+
 
 def lire_entitee_texte(nom: str) -> str:
 

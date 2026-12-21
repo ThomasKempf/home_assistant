@@ -10,11 +10,13 @@ def lire_temperature(nom_piece, historique=1):
     nom_netatmo = config.CORRESPONDANCE_PIECES.get(nom_piece)
     if not nom_netatmo:
         raise ValueError(f'Aucune correspondance Netatmo pour la pièce HA : {nom_piece}')
-    mesures = temperature_piece(nom_netatmo, heures=24)['mesures'][-historique:]
+    mesures = temperature_piece(nom_netatmo, heures=2)['mesures'][-historique:]
+    print()
+    print("mesure:",mesures)
     return list(reversed(mesures))
 
-
-def actualise_temperature(fichier='home_assistant.json', afficher=False):
+# fonction pas efficace, n'actualiser pas assez à l'heure
+def _actualise_temperature(fichier='home_assistant.json', afficher=True):
     """
     Actualise les températures des différentes pièces de la maison
     à partir des dernières mesures disponibles.
@@ -44,6 +46,7 @@ def actualise_temperature(fichier='home_assistant.json', afficher=False):
         try:
             # Récupère la dernière mesure de température de la pièce.
             mesures = lire_temperature(nom_piece, historique=1)
+            print(nom_piece, mesures)
 
             # Vérifie qu'une mesure est disponible.
             if mesures:

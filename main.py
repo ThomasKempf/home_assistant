@@ -13,7 +13,6 @@ def boucle_chauffage():
     """
     Active le chauffage toutes les 5 minutes.
     """
-    maintenant = datetime.now()
     attend = False
 
 
@@ -25,7 +24,7 @@ def boucle_chauffage():
             attend = True
             try:
                 print("demarre cycle chauffage", flush=True)
-                com.netatmo.actualise_temperature()
+                chauffage.actualise_temperature()
                 chauffage.actualiser_consigne()
                 chauffage.envoyer_chauffage_a_HA()
                 print("fin cycle chauffage", flush=True)
@@ -59,7 +58,7 @@ def main():
     # écrire liste des pièces dans HA
     com.netatmo.initialiser_correspondance_climate()
     liste_piece = com.liste_pieces()
-    com.netatmo.actualise_temperature()
+    chauffage.actualise_temperature()
     liste_noms_pieces = [piece["name"] for piece in liste_piece]
     json_pieces = json.dumps(liste_noms_pieces, ensure_ascii=False)
     com.ecris_entitee_texte("input_text.liste_pieces",str(json_pieces))
