@@ -24,11 +24,11 @@ def boucle_chauffage(serveur):
             attend = True
             try:
                 print("demarre cycle chauffage", flush=True)
-                if chauffage.actualise_mode_manuel():
-                    serveur.actualiser_page_manuel()
+                chauffage.actualise_mode_manuel()
                 chauffage.actualise_temperature()
                 chauffage.actualiser_consigne()
                 chauffage.envoyer_chauffage_a_HA()
+                serveur.actualiser_page_manuel()
                 print("fin cycle chauffage", flush=True)
             except Exception as e:
                 print(f"Erreur actualisation chauffage : {e}")
