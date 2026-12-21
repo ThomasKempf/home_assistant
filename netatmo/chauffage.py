@@ -195,6 +195,7 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
     # Toutes les opérations suivantes utilisent cette même connexion
     if afficher: print("1 ouvre une connection")
     ws = connexion_home_assistant()
+    if afficher: print("1 connection ouverte")
 
     try:
 
