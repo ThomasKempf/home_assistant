@@ -151,51 +151,73 @@ def verifier_consigne(nom_piece, consigne, afficher:bool=False):
         ws.close()
 
 
-def chauffe_piece(nom_piece, consigne, afficher: bool = True):
+def chauffe_piece(nom_piece, consigne, afficher: bool = True, ws=None, etats=None):
     """
     Applique une consigne de chauffage à une pièce via Home Assistant.
 
     Fonctionnement :
-    1. Vérifie que la consigne est comprise entre 5 et 30 °C.
-    2. Ouvre une connexion WebSocket avec Home Assistant.
-    3. Recherche le thermostat associé à la pièce.
-    4. Récupère son mode de fonctionnement et sa consigne actuelle.
-    5. Compare la consigne actuelle avec celle demandée.
-    6. Active le mode chauffage si le thermostat est éteint.
-    7. Envoie la nouvelle température uniquement si nécessaire.
-    8. Ferme la connexion WebSocket.
+    1. Vérifie la consigne demandée.
+    2. Utilise une connexion WebSocket existante ou en ouvre une.
+    3. Recherche le thermostat dans les correspondances mémorisées.
+    4. Récupère son état depuis les données déjà chargées.
+    5. Compare les consignes.
+    6. Envoie une nouvelle consigne uniquement si nécessaire.
+    7. Ferme la connexion uniquement si elle a été ouverte ici.
 
     Paramètres :
-        nom_piece : nom de la pièce dans Home Assistant.
+        nom_piece : nom de la pièce Home Assistant.
         consigne : température souhaitée en °C.
-        afficher : active les messages d'information si True.
+        afficher : affiche les informations si True.
+        ws : connexion WebSocket existante (facultatif).
+        etats : liste des états Home Assistant (facultatif).
 
     Retour :
-        True  : au moins une commande a été envoyée.
-        False : aucune modification nécessaire.
-
-    Une erreur est levée si la consigne est invalide,
-    si le thermostat est introuvable ou si son état est inexploitable.
+        True : une commande a été envoyée.
+        False : aucune commande nécessaire.
     """
 
     # ==================================================
     # 1. VERIFICATION DE LA CONSIGNE
     # ==================================================
 
-    # Refuser les booléens, les valeurs non numériques
-    # et les températures en dehors de la plage 5 à 30 °C
-    if isinstance(consigne, bool) or not isinstance(consigne, (int, float)) or not 5 <= consigne <= 30:
-        raise ValueError('La consigne doit être un nombre entre 5 et 30 °C')
+    if afficher:
+        print(f"\n========== {nom_piece} ==========", flush=True)
+        print(f"Consigne demandée : {consigne} °C", flush=True)
+        print("1. Vérification de la consigne...", flush=True)
+
+    # Refuser les booléens et les valeurs non numériques.
+    # La température doit être comprise entre 5 et 30 °C.
+    if (
+        isinstance(consigne, bool)
+        or not isinstance(consigne, (int, float))
+        or not 5 <= consigne <= 30
+    ):
+        raise ValueError(
+            "La consigne doit être un nombre entre 5 et 30 °C"
+        )
 
     # ==================================================
-    # 2. CONNEXION A HOME ASSISTANT
+    # 2. CONNEXION HOME ASSISTANT
     # ==================================================
 
-    # Ouvrir une connexion WebSocket avec Home Assistant
-    # Toutes les opérations suivantes utilisent cette même connexion
-    if afficher: print("1 ouvre une connection")
-    ws = connexion_home_assistant()
-    if afficher: print("1 connection ouverte")
+    # Vérifier si une connexion a été fournie.
+    connexion_locale = ws is None
+
+    # Ouvrir une connexion uniquement si nécessaire.
+    if connexion_locale:
+
+        if afficher:
+            print("2. Ouverture connexion WebSocket...", flush=True)
+
+        ws = connexion_home_assistant()
+
+        if afficher:
+            print("   Connexion ouverte.", flush=True)
+
+    else:
+
+        if afficher:
+            print("2. Réutilisation connexion WebSocket.", flush=True)
 
     try:
 
@@ -203,10 +225,12 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
         # 3. IDENTIFICATION DU THERMOSTAT
         # ==================================================
 
-        # Rechercher l'entité climate associée au nom de la pièce
-        # Exemple : "Salon" -> "climate.salon_salon"
-        # Rechercher le thermostat sans tenir compte des majuscules/minuscules
-        if afficher: print("2 recherche le thermostat")
+        if afficher:
+            print("3. Recherche du thermostat...", flush=True)
+
+        # Rechercher le thermostat dans les correspondances
+        # initialisées au démarrage du programme.
+        # La comparaison ignore les majuscules/minuscules.
         entity_id = next(
             (
                 valeur
@@ -216,75 +240,112 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
             None
         )
 
-        # Vérifier qu'une correspondance existe
+        # Vérifier qu'un thermostat a été trouvé.
         if entity_id is None:
             raise ValueError(
-                f'Aucun thermostat trouvé pour la pièce : {nom_piece}'
+                f"Aucun thermostat trouvé pour la pièce : {nom_piece}"
             )
 
+        if afficher:
+            print(f"   Thermostat : {entity_id}", flush=True)
+
         # ==================================================
-        # 4. LECTURE DE L'ETAT ACTUEL
+        # 4. RECUPERATION DE L'ETAT DU THERMOSTAT
         # ==================================================
 
-        # Récupérer les informations du thermostat
-        if afficher: print("recupère etat climatique")
-        etat = _etat_climate(ws, entity_id)
+        if afficher:
+            print("4. Récupération de l'état climatique...", flush=True)
 
-        # Mode de fonctionnement actuel
-        # Exemple : "off", "heat", "auto"
-        mode = etat.get('state')
+        # Si les états n'ont pas été fournis,
+        # les récupérer depuis Home Assistant.
+        if etats is None:
 
-        # Liste des modes disponibles pour ce thermostat
-        modes = etat.get('attributes', {}).get('hvac_modes', [])
+            if afficher:
+                print("   Requête get_states...", flush=True)
 
-        # Consigne actuellement enregistrée dans Home Assistant
-        valeur = etat.get('attributes', {}).get('temperature')
+            etat = _etat_climate(ws, entity_id)
 
-        # Si Home Assistant ne fournit pas la consigne actuelle,
-        # arrêter le traitement pour éviter une commande non maîtrisée
+        else:
+
+            # Utiliser les états déjà récupérés.
+            # Aucune nouvelle requête Home Assistant.
+            if afficher:
+                print("   Utilisation des états en mémoire.", flush=True)
+
+            etat = next(
+                (
+                    e
+                    for e in etats
+                    if e.get("entity_id") == entity_id
+                ),
+                None
+            )
+
+            if etat is None:
+                raise ValueError(
+                    f"Entité climate introuvable : {entity_id}"
+                )
+
+        if afficher:
+            print("   État climatique récupéré.", flush=True)
+
+        # ==================================================
+        # 5. LECTURE DES INFORMATIONS
+        # ==================================================
+
+        # Récupérer le mode actuel du thermostat.
+        mode = etat.get("state")
+
+        # Récupérer les modes disponibles.
+        modes = etat.get("attributes", {}).get("hvac_modes", [])
+
+        # Récupérer la consigne actuellement enregistrée
+        # dans Home Assistant.
+        valeur = etat.get("attributes", {}).get("temperature")
+
+        if afficher:
+            print(f"5. Mode actuel : {mode}", flush=True)
+            print(f"   Modes disponibles : {modes}", flush=True)
+            print(f"   Consigne HA : {valeur} °C", flush=True)
+
+        # Vérifier que la consigne est disponible.
         if valeur is None:
             raise ValueError(
-                f'Consigne actuelle indisponible pour {nom_piece}'
+                f"Consigne actuelle indisponible pour {nom_piece}"
             )
 
         # ==================================================
-        # 5. COMPARAISON DES CONSIGNES
+        # 6. COMPARAISON DES CONSIGNES
         # ==================================================
 
-        # Vérifier si la consigne demandée est différente
-        # de la consigne actuelle d'au moins 0,01 °C
-        if afficher: print("vérifie les les consignes sont indentique")
+        # Comparer la consigne actuelle et la consigne demandée.
+        # Une différence inférieure à 0,01 °C est ignorée.
         changer_temperature = (
             abs(float(valeur) - float(consigne)) >= 0.01
         )
 
-        # Vérifier si le thermostat est éteint
-        # et si le mode "heat" est disponible
-        #
-        # Ne pas modifier le mode si le thermostat est déjà
-        # en "heat" ou en "auto"
-        changer_mode = mode == 'off' and 'heat' in modes
-
-        # Si le thermostat est éteint mais ne possède pas
-        # de mode "heat", impossible de l'activer
-        if mode == 'off' and not changer_mode:
-            raise ValueError(
-                f'Impossible d’activer le chauffage pour {nom_piece} : '
-                f'mode heat indisponible'
+        if afficher:
+            print("6. Comparaison des consignes...", flush=True)
+            print(f"   Consigne actuelle : {valeur} °C", flush=True)
+            print(f"   Consigne demandée : {consigne} °C", flush=True)
+            print(
+                f"   Modification nécessaire : {changer_temperature}",
+                flush=True
             )
 
         # ==================================================
-        # 6. VERIFICATION DES MODIFICATIONS NECESSAIRES
+        # 7. VERIFICATION DES MODIFICATIONS
         # ==================================================
 
-        # Si le mode est déjà correct et que la consigne
-        # est identique, ne transmettre aucune commande
-        if not changer_mode and not changer_temperature:
+        # Si la consigne est déjà correcte,
+        # ne transmettre aucune commande.
+        if not changer_temperature:
 
             if afficher:
                 print(
-                    f'{nom_piece} : consigne déjà correcte, '
-                    'aucune commande envoyée.'
+                    f"{nom_piece} : consigne déjà correcte, "
+                    "aucune commande envoyée.",
+                    flush=True
                 )
 
             return False
@@ -293,36 +354,51 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
         # 8. ENVOI DE LA NOUVELLE CONSIGNE
         # ==================================================
 
-        # Envoyer la température uniquement si elle diffère
-        # de la consigne actuellement enregistrée
-        if changer_temperature:
-            if afficher: print("envoie la consigne")
-            commande_ha(
-                ws,
-                6,
-                {
-                    'type': 'call_service',
-                    'domain': 'climate',
-                    'service': 'set_temperature',
-                    'service_data': {
-                        'entity_id': entity_id,
-                        'temperature': float(consigne)
-                    }
-                }
-            )
-
-        # ==================================================
-        # 9. AFFICHAGE ET RESULTAT
-        # ==================================================
-
-        # Afficher la consigne demandée si afficher = True
         if afficher:
             print(
-                f'{nom_piece} : consigne demandée '
-                f'{consigne:.1f} °C à Home Assistant'
+                f"8. Envoi de la consigne {consigne} °C...",
+                flush=True
             )
 
-        # Au moins une commande a été envoyée
+        # Envoyer la nouvelle consigne à Home Assistant.
+        # Home Assistant se charge ensuite de communiquer
+        # avec Netatmo.
+        commande_ha(
+            ws,
+            6,
+            {
+                "type": "call_service",
+                "domain": "climate",
+                "service": "set_temperature",
+                "service_data": {
+                    "entity_id": entity_id,
+                    "temperature": float(consigne)
+                }
+            }
+        )
+
+        if afficher:
+            print(
+                "   Réponse de Home Assistant reçue.",
+                flush=True
+            )
+
+        # ==================================================
+        # 9. RESULTAT
+        # ==================================================
+
+        if afficher:
+            print(
+                f"{nom_piece} : consigne {consigne:.1f} °C "
+                "envoyée à Home Assistant.",
+                flush=True
+            )
+
+            print(
+                f"========== FIN {nom_piece} ==========\n",
+                flush=True
+            )
+
         return True
 
     # ==================================================
@@ -331,9 +407,17 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
 
     finally:
 
-        # Fermer systématiquement la connexion WebSocket,
-        # même si une erreur survient pendant le traitement
-        ws.close()
+        # Fermer uniquement les connexions ouvertes
+        # directement par cette fonction.
+        #
+        # Si la connexion est partagée entre plusieurs pièces,
+        # elle reste ouverte.
+        if connexion_locale:
+
+            if afficher:
+                print("10. Fermeture connexion WebSocket...", flush=True)
+
+            ws.close()
 
 
 def liste_climats():

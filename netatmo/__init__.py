@@ -3,7 +3,7 @@ from .config import configurer
 from .pieces import liste_pieces, temperature_piece
 from .correspondance import initialise_correspondance_pieces as _initialise
 from .temperatures import lire_temperature
-from .home_assistant import connexion_home_assistant, commande_ha, liste_appareils as _appareils
+from .home_assistant import connexion_home_assistant as _connexion_home_assistant, commande_ha, liste_appareils as _appareils
 from .chauffage import chauffe_piece as _chauffe, liste_climats as _climats, verifier_consigne as _verifier, trouver_climate as _trouver
 from .chauffage import initialiser_correspondance_climate as _initialiser_climate
 from .api import test_homestatus
@@ -24,9 +24,9 @@ def liste_appareils(afficher=False):
     _synchroniser()
     return _appareils(afficher=afficher)
 
-def chauffe_piece(nom_piece, temperature):
+def chauffe_piece(nom_piece, temperature, ws):
     _synchroniser()
-    return _chauffe(nom_piece, temperature)
+    return _chauffe(nom_piece, temperature, ws)
 
 def verifier_consigne(nom_piece, consigne):
     _synchroniser()
@@ -43,3 +43,7 @@ def liste_climats():
 def initialiser_correspondance_climate():
     _synchroniser()
     return _initialiser_climate()
+
+def connexion_home_assistant():
+    _synchroniser()
+    return _connexion_home_assistant()

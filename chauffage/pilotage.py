@@ -54,6 +54,7 @@ def envoyer_chauffage_a_HA(fichier="home_assistant.json", afficher: bool = True)
     dominant_actif = verifier_chauffe_dominant()
 
     # Parcourir toutes les pièces de la maison
+    ws = netatmo.connexion_home_assistant()
     for nom_piece, informations in donnees["maison"].items():
 
         try:
@@ -96,9 +97,9 @@ def envoyer_chauffage_a_HA(fichier="home_assistant.json", afficher: bool = True)
             print("demande ", nom_piece, consigne)
             netatmo.chauffe_piece(
                 nom_piece,
-                float(consigne)
+                float(consigne),
+                ws
             )
-
             # Afficher la consigne envoyée si demandé
             if afficher:
                 print(
@@ -110,3 +111,4 @@ def envoyer_chauffage_a_HA(fichier="home_assistant.json", afficher: bool = True)
         except Exception as erreur:
             import traceback
             traceback.print_exc()
+    ws.close()
