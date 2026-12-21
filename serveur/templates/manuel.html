@@ -17,7 +17,48 @@ let nomActuel = null, consigne = 19;
 function dateLocale(date){const d = new Date(date.getTime()-date.getTimezoneOffset()*60000);return d.toISOString().slice(0,16)}
 function nombre(v){return v===null||v===undefined||v===''||!Number.isFinite(Number(v))?'--':Number(v).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})}
 function element(tag,classe,texte){const e=document.createElement(tag);if(classe)e.className=classe;if(texte!==undefined)e.textContent=texte;return e}
-async function charger(){try{const r=await fetch(API_BASE+'/api/manuel');const d=await r.json();if(!r.ok||!d.success)throw Error(d.message||'Erreur de chargement');const liste=$('pieces');liste.replaceChildren();for(const p of d.pieces){const ligne=element('div','room');const icone=element('div','room-icon'+(p.chauffe?' heating':''),'♨');const info=element('div','room-info');info.append(element('div','room-name',p.nom),element('div','room-temp',nombre(p.temperature_actuel)+' °C'));const bouton=element('button','setpoint'+(p.manuel?' manual':''));bouton.type='button';bouton.setAttribute('aria-label','Régler '+p.nom);bouton.append(element('span','target','◎'),element('span','setpoint-value',nombre(p.manuel ? p.manuel_consigne : p.consigne_python)+'°'));bouton.addEventListener('click',()=>ouvrir(p));ligne.append(icone,info,bouton);liste.append(ligne)}if(!d.pieces.length)liste.append(element('div','empty','Aucune pièce.'))}catch(e){$('pieces').textContent=e.message}}
+async function charger(){try{const r=await fetch(API_BASE+'/api/manuel');const d=await r.json();if(!r.ok||!d.success)throw Error(d.message||'Erreur de chargement');const liste=$('pieces');liste.replaceChildren();for(const p of d.pieces){const ligne=element('div','room');const icone=element('div','room-icon'+(p.chauffe?' heating':''),'♨');const info=element('div','room-info');info.append(element('div','room-name',p.nom),element('div','room-temp',nombre(p.temperature_actuel)+' °C'));const bouton=element('button','setpoint'+(p.manuel?' manual':''));bouton.type='button';bouton.setAttribute('aria-label','Régler '+p.nom);bouton.append(element('span','target','◎'),element('span','setpoint-value',nombre(p.manuel ? p.manuel_consigne : p.consigne_python)+'°'));
+bouton.addEventListener("click", async () => {
+
+    // Si le mode manuel est désactivé,
+    // ouvrir la fenêtre de configuration.
+    if (!p.manuel) {
+        ouvrir(p);
+        return;
+    }
+
+    // Si le mode manuel est actif,
+    // le désactiver immédiatement.
+    try {
+
+        const reponse = await fetch(
+            API_BASE + "/api/manuel",
+            {
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    nom: p.nom
+                })
+            }
+        );
+
+        const resultat = await reponse.json();
+
+        if (!reponse.ok || !resultat.success) {
+            throw new Error(resultat.message);
+        }
+
+        // Actualiser immédiatement la page
+        await charger();
+
+    } catch (erreur) {
+        alert(erreur.message);
+    }
+
+});
+ligne.append(icone,info,bouton);liste.append(ligne)}if(!d.pieces.length)liste.append(element('div','empty','Aucune pièce.'))}catch(e){$('pieces').textContent=e.message}}
 function afficher(){ $('valeur').textContent=nombre(consigne)+'°';$('moins').disabled=consigne<=7;$('plus').disabled=consigne>=30 }
 function ouvrir(p){nomActuel=p.nom;const initial=Number(p.manuel?p.manuel_consigne:p.consigne_python);consigne=Number.isFinite(initial)?Math.max(7,Math.min(30,Math.round(initial*2)/2)):19;$('titre').textContent=p.nom;const now=new Date();const minimum=new Date(now.getTime()+60000);minimum.setSeconds(0,0);$('fin').min=dateLocale(minimum);const ancienne=p.manuel_fin?new Date(p.manuel_fin):null;const defaut=new Date(now.getTime()+3600000);$('fin').value=dateLocale(ancienne&&ancienne>minimum?ancienne:defaut);$('erreur').textContent='';afficher();$('overlay').classList.add('open');$('overlay').setAttribute('aria-hidden','false')}
 function fermer(){$('overlay').classList.remove('open');$('overlay').setAttribute('aria-hidden','true');nomActuel=null}
