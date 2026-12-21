@@ -24,7 +24,7 @@ def liste_appareils(afficher=False):
     _synchroniser()
     return _appareils(afficher=afficher)
 
-def chauffe_piece(nom_piece, temperature, ws, etats):
+def chauffe_piece(nom_piece, temperature, ws, etats=None):
     _synchroniser()
     return _chauffe(nom_piece, temperature, ws=ws, etats=etats)
 
