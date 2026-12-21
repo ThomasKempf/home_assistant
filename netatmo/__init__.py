@@ -24,9 +24,24 @@ def liste_appareils(afficher=False):
     _synchroniser()
     return _appareils(afficher=afficher)
 
-def chauffe_piece(nom_piece, temperature, ws, etats=None):
+def chauffe_piece(
+    nom_piece,
+    temperature,
+    ws,
+    etats,
+    commande_id,
+    afficher=True
+):
     _synchroniser()
-    return _chauffe(nom_piece, temperature, ws=ws, etats=etats)
+
+    return _chauffe(
+        nom_piece=nom_piece,
+        consigne=temperature,
+        ws=ws,
+        etats=etats,
+        commande_id=commande_id,
+        afficher=afficher
+    )
 
 
 def verifier_consigne(nom_piece, consigne):
