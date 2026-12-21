@@ -64,5 +64,49 @@ function ouvrir(p){nomActuel=p.nom;const initial=Number(p.manuel?p.manuel_consig
 function fermer(){$('overlay').classList.remove('open');$('overlay').setAttribute('aria-hidden','true');nomActuel=null}
 $('moins').addEventListener('click',()=>{consigne=Math.max(7,consigne-.5);afficher()});$('plus').addEventListener('click',()=>{consigne=Math.min(30,consigne+.5);afficher()});$('annuler').addEventListener('click',fermer);$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))fermer()});
 $('enregistrer').addEventListener('click',async()=>{const fin=$('fin').value;if(!fin||new Date(fin).getTime()<=Date.now()){$('erreur').textContent='La date et l’heure doivent être futures.';return}const bouton=$('enregistrer');bouton.disabled=true;$('erreur').textContent='';try{const r=await fetch(API_BASE+'/api/manuel',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nom:nomActuel,manuel_consigne:consigne,manuel_fin:fin})});const d=await r.json();if(!r.ok||!d.success)throw Error(d.message||'Enregistrement impossible');fermer();await charger()}catch(e){$('erreur').textContent=e.message}finally{bouton.disabled=false}});
+// Chargement initial de la page
 charger();
-</script></body></html>
+
+
+// ==================================================
+// CONNEXION SSE AVEC FLASK
+// ==================================================
+
+// Ouvrir une connexion permanente pour recevoir
+// les notifications envoyées par le serveur Flask.
+const fluxManuel = new EventSource(
+    `${API_BASE}/api/planning/stream`
+);
+
+
+// Vérifier que la connexion est établie
+fluxManuel.addEventListener("connected", () => {
+    console.log("SSE manuel : connecté");
+});
+
+
+// Écouter les notifications du serveur
+fluxManuel.addEventListener("planning", (event) => {
+
+    const donnees = JSON.parse(event.data);
+
+    // Vérifier si le serveur demande une actualisation
+    if (donnees.action === "actualiser_manuel") {
+
+        console.log("SSE manuel : actualisation demandée");
+
+        // Recharger les données des pièces
+        charger();
+    }
+
+});
+
+
+// Afficher les erreurs de connexion
+fluxManuel.onerror = () => {
+    console.log("SSE manuel : connexion interrompue");
+};
+
+</script>
+</body>
+</html>
