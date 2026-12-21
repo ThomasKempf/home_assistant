@@ -203,7 +203,21 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
 
         # Rechercher l'entité climate associée au nom de la pièce
         # Exemple : "Salon" -> "climate.salon_salon"
-        entity_id = CORRESPONDANCE_CLIMATE[nom_piece]
+        # Rechercher le thermostat sans tenir compte des majuscules/minuscules
+        entity_id = next(
+            (
+                valeur
+                for cle, valeur in CORRESPONDANCE_CLIMATE.items()
+                if cle.casefold() == nom_piece.casefold()
+            ),
+            None
+        )
+
+        # Vérifier qu'une correspondance existe
+        if entity_id is None:
+            raise ValueError(
+                f'Aucun thermostat trouvé pour la pièce : {nom_piece}'
+            )
 
         # ==================================================
         # 4. LECTURE DE L'ETAT ACTUEL

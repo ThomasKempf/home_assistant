@@ -108,7 +108,5 @@ def envoyer_chauffage_a_HA(fichier="home_assistant.json", afficher: bool = True)
         # Si une erreur survient pour une pièce,
         # afficher l'erreur et continuer avec les autres pièces
         except Exception as erreur:
-
-            print(
-                f"{nom_piece} : erreur de chauffage - {erreur}"
-            )
+            import traceback
+            traceback.print_exc()
