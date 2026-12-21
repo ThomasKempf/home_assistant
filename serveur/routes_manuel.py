@@ -54,3 +54,37 @@ class RoutesManuel:
             self.actualiser_planning()
             self.modification_manuelle = True
             return jsonify(success=True, message='Commande manuelle enregistrée.')
+
+
+        @self.app.delete("/api/manuel")
+        def supprimer_manuel():
+
+            donnees = request.get_json(silent=True) or {}
+            nom = donnees.get("nom")
+
+            with self.verrou_json:
+
+                data = self.charger_maison()
+
+                if nom not in data["maison"]:
+                    return jsonify({
+                        "success": False,
+                        "message": "Pièce introuvable."
+                    }), 404
+
+                # Désactiver le mode manuel
+                data["maison"][nom]["manuel"] = False
+
+                # Enregistrer le JSON
+                self.sauvegarder_maison(data)
+
+                # Signaler une modification au programme principal
+                self.modification_manuelle = True
+
+            # Notifier les navigateurs
+            self.actualiser_page_manuel()
+
+            return jsonify({
+                "success": True,
+                "message": "Mode manuel désactivé."
+            })
