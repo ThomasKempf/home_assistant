@@ -98,8 +98,13 @@ def envoyer_chauffage_a_HA(fichier="home_assistant.json", afficher: bool = True)
             netatmo.chauffe_piece(
                 nom_piece,
                 float(consigne),
-                ws
+                ws = ws
             )
+            netatmo.chauffe_piece(
+                nom_piece=nom_piece,
+                temperature=float(consigne),
+                ws=ws
+                )
             # Afficher la consigne envoyée si demandé
             if afficher:
                 print(
