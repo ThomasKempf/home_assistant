@@ -284,6 +284,10 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
 
             return False
 
+
+        '''
+        test sans activer juste avec la consigne pour éviter des demandes inutiles
+
         # ==================================================
         # 7. ACTIVATION DU CHAUFFAGE SI NECESSAIRE
         # ==================================================
@@ -305,7 +309,7 @@ def chauffe_piece(nom_piece, consigne, afficher: bool = True):
                     }
                 }
             )
-
+        '''
         # ==================================================
         # 8. ENVOI DE LA NOUVELLE CONSIGNE
         # ==================================================

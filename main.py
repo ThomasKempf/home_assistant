@@ -58,12 +58,10 @@ def main():
     # écrire liste des pièces dans HA
     com.netatmo.initialiser_correspondance_climate()
     liste_piece = com.liste_pieces()
-    chauffage.actualise_temperature()
     liste_noms_pieces = [piece["name"] for piece in liste_piece]
     json_pieces = json.dumps(liste_noms_pieces, ensure_ascii=False)
     com.ecris_entitee_texte("input_text.liste_pieces",str(json_pieces))
     serveur.actualiser_planning()
-    chauffage.actualiser_consigne()
     thread_chauffage = Thread(target=boucle_chauffage,daemon=True)
     thread_chauffage.start()
     print("Thread chauffage démarré :", thread_chauffage.is_alive())
