@@ -8,6 +8,29 @@
 
 <style>
 
+.room-setpoint-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.room-forcing-label {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    color: #ffb347;
+    font-size: .85rem;
+    font-weight: 800;
+    padding: 3px 7px;
+    border: 1px solid #ffb347;
+    border-radius: 5px;
+    background: rgba(230, 126, 34, .15);
+}
+
+.room-forcing-label[hidden] {
+    display: none !important;
+}
+
 .mise-a-jour {
 text-align: center;
 color: #aab2bf;
@@ -120,17 +143,6 @@ h1 {
 .room-title {
     font-size: 1.3rem;
     font-weight: 700;
-}
-
-.room-current-setpoint {
-    font-size: .95rem;
-    font-weight: 700;
-    color: #8ed8fa;
-    background: #263b49;
-    border: 1px solid #3d657c;
-    border-radius: 8px;
-    padding: 8px 12px;
-    white-space: nowrap;
 }
 
 .room-current-setpoint.inactive {
@@ -486,37 +498,47 @@ function obtenirSegmentActuel(segments) {
  * de chaque pièce.
  */
 function actualiserConsignesPieces() {
+
     document.querySelectorAll(".room-card").forEach(carte => {
-        const segments = JSON.parse(
-            carte.dataset.segments || "[]"
-        );
 
         const affichage = carte.querySelector(
             ".room-current-setpoint"
         );
 
-        if (!affichage) {
+        const mention = carte.querySelector(
+            "[data-forcage-label]"
+        );
+
+        if (!affichage || !mention) {
             return;
         }
 
-        const segment = obtenirSegmentActuel(segments);
+        const consigne = carte.dataset.consignePython;
+        const forcage = carte.dataset.manuel === "true";
 
-        if (segment) {
-            affichage.textContent =
-                "Consigne actuelle : " +
-                temperature(segment.temperature);
+        // Afficher ou masquer la mention Forçage.
+        mention.hidden = !forcage;
 
-            affichage.classList.toggle(
-                "inactive",
-                segment.etat === "inactif"
-            );
+        affichage.replaceChildren();
 
-        } else {
-            affichage.textContent =
-                "Consigne actuelle : -- °C";
+        const valeurValide =
+            consigne !== "" &&
+            Number.isFinite(Number(consigne));
 
-            affichage.classList.add("inactive");
-        }
+        const texte = creerElement(
+            "span",
+            "",
+            valeurValide
+                ? "Consigne : " + temperature(Number(consigne))
+                : "Consigne : -- °C"
+        );
+
+        affichage.append(texte);
+
+        affichage.classList.toggle(
+            "inactive",
+            !valeurValide
+        );
     });
 }
 
@@ -731,16 +753,40 @@ function afficherPieces(pieces) {
         const segments = piece.segments || [];
 
         carte.dataset.segments = JSON.stringify(segments);
+        carte.dataset.consignePython = piece.consigne_python ?? "";
+        carte.dataset.manuel =
+            piece.manuel === true ? "true" : "false";
 
         const entete = creerElement("div", "room-header");
 
+        const groupeConsigne = creerElement(
+            "div",
+            "room-setpoint-group"
+        );
+
+        const mentionForcage = creerElement(
+            "span",
+            "room-forcing-label",
+            "Forçage"
+        );
+
+        mentionForcage.dataset.forcageLabel = "true";
+        mentionForcage.hidden = true;
+
+        const affichageConsigne = creerElement(
+            "div",
+            "room-current-setpoint inactive",
+            "Consigne actuelle : -- °C"
+        );
+
+        groupeConsigne.append(
+            mentionForcage,
+            affichageConsigne
+        );
+
         entete.append(
             creerElement("div", "room-title", piece.nom),
-            creerElement(
-                "div",
-                "room-current-setpoint inactive",
-                "Consigne actuelle : -- °C"
-            )
+            groupeConsigne
         );
 
         carte.append(

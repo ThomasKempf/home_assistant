@@ -228,6 +228,61 @@ class RoutesPlanning:
 
                 evenements = planning.get(id_piece, [])
 
+                # --------------------------------------------------
+                # AJOUT VIRTUEL DU FORÇAGE MANUEL
+                # --------------------------------------------------
+
+                maintenant = datetime.now()
+
+                if (
+                    jour == maintenant.weekday()
+                    and piece.get("manuel") is True
+                ):
+                    try:
+                        fin_manuelle = datetime.strptime(
+                            piece.get("manuel_fin", ""),
+                            "%Y-%m-%dT%H:%M"
+                        )
+
+                        temperature_forcage = float(
+                            piece.get("consigne_python")
+                        )
+
+                        if fin_manuelle > maintenant:
+                            debut_minutes = (
+                                maintenant.hour * 60
+                                + maintenant.minute
+                            )
+
+                            if fin_manuelle.date() == maintenant.date():
+                                fin_minutes = (
+                                    fin_manuelle.hour * 60
+                                    + fin_manuelle.minute
+                                )
+                            else:
+                                fin_minutes = 1440
+
+                            if (
+                                5 <= temperature_forcage <= 30
+                                and debut_minutes < fin_minutes
+                            ):
+                                evenements.append({
+                                    "identifiant": f"forcage|{id_piece}",
+                                    "nom": "Forçage",
+                                    "utilisateur": "",
+                                    "etat": "forcage",
+                                    "debut": maintenant.strftime("%H:%M"),
+                                    "fin": fin_manuelle.strftime("%H:%M"),
+                                    "debut_minutes": debut_minutes,
+                                    "fin_minutes": fin_minutes,
+                                    "temperature": temperature_forcage,
+                                    "couleur": "#e67e22",
+                                    "forcage": True
+                                })
+
+                    except (ValueError, TypeError):
+                        pass
+
                 evenements.sort(
                     key=lambda e: (
                         e["debut_minutes"],
@@ -268,6 +323,7 @@ class RoutesPlanning:
                         gagnant = max(
                             actifs,
                             key=lambda e: (
+                                e.get("forcage", False),
                                 e["temperature"],
                                 e["identifiant"]
                             )
@@ -281,7 +337,8 @@ class RoutesPlanning:
                             "identifiant": gagnant["identifiant"],
                             "nom": gagnant["nom"],
                             "utilisateur": gagnant["utilisateur"],
-                            "etat": gagnant["etat"]
+                            "etat": gagnant["etat"],
+                            "forcage": gagnant.get("forcage", False)
                         }
 
                     # --------------------------------------
@@ -319,6 +376,8 @@ class RoutesPlanning:
                         and segments[-1]["identifiant"] == segment["identifiant"]
                         and segments[-1]["temperature"] == segment["temperature"]
                         and segments[-1]["fin"] == segment["debut"]
+                        and segments[-1].get("forcage", False)
+                            == segment.get("forcage", False)
                     ):
 
                         segments[-1]["fin"] = segment["fin"]
@@ -330,6 +389,9 @@ class RoutesPlanning:
                 resultat.append({
                     "id": id_piece,
                     "nom": nom_piece,
+                    "consigne_python": piece.get("consigne_python"),
+                    "manuel": piece.get("manuel") is True,
+                    "manuel_fin": piece.get("manuel_fin"),
 
                     "evenements": [
                         {
@@ -346,7 +408,7 @@ class RoutesPlanning:
 
                     "segments": segments
                 })
-                
+
             return jsonify({
                 "success": True,
                 "jour": jour,
