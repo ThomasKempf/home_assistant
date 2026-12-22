@@ -56,7 +56,7 @@ class Serveur(GestionFichiers, GestionRoutes):
     
 
     def demarrer(self):
-        logging.getLogger("werkzeug").setLevel(logging.ERROR)
+        #logging.getLogger("werkzeug").setLevel(logging.ERROR)
         print("====================================")
         print("SERVEUR FLASK")
         print("====================================")

@@ -145,6 +145,11 @@ h1 {
     background: var(--bleu);
     color: white;
 }
+/* Consigne automatique supérieure à la consigne minimale */
+.setpoint.auto {
+    background: #354766;
+    color: #dce6ff;
+}
 
 .target {
     font-size: 26px;
@@ -514,6 +519,22 @@ async function charger() {
 
         // Parcourir toutes les pièces du JSON
         for (const piece of resultat.pieces) {
+            if (piece.nom === "Buanderie") {
+                console.log("===== DEBUG BUANDERIE =====");
+                console.log("statue :", piece.statue);
+                console.log("chauffe :", piece.chauffe);
+                console.log("manuel :", piece.manuel);
+                console.log("consigne_python :", piece.consigne_python);
+                console.log("consigne_mini :", piece.consigne_mini);
+
+                console.log(
+                    "Condition soumis sans chauffe :",
+                    piece.statue === "soumis" &&
+                    piece.chauffe === false
+                );
+
+                console.log("Données complètes :", piece);
+            }
 
             // ==========================================
             // CREATION DE LA LIGNE
@@ -612,10 +633,19 @@ async function charger() {
             // BOUTON DE CONSIGNE
             // ==========================================
 
+            const autoActif =
+                !piece.manuel &&
+                !(piece.statue === "soumis" && piece.chauffe === false) &&
+                Number(piece.consigne_python) > Number(piece.consigne_mini);
+
             const bouton = element(
                 "button",
                 "setpoint" + (
-                    piece.manuel ? " manual" : ""
+                    piece.manuel
+                        ? " manual"
+                        : autoActif
+                            ? " auto"
+                            : ""
                 )
             );
 
@@ -628,9 +658,23 @@ async function charger() {
 
             // Afficher manuel_consigne si le forçage
             // est actif, sinon consigne_python.
-            const consigneAffichee = piece.manuel
-                ? piece.manuel_consigne
-                : piece.consigne_python;
+            let consigneAffichee;
+
+            if (piece.manuel) {
+                // Priorité au forçage manuel
+                consigneAffichee = piece.manuel_consigne;
+
+            } else if (
+                piece.statue === "soumis" &&
+                piece.chauffe === false
+            ) {
+                // Pièce soumise sans demande de chauffage
+                consigneAffichee = 7;
+
+            } else {
+                // Consigne automatique normale
+                consigneAffichee = piece.consigne_python;
+            }
 
             bouton.append(
 

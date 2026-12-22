@@ -16,13 +16,16 @@ class RoutesManuel:
                     continue
                 pieces.append({
                     'nom': nom,
+                    'statue': p.get('statue'),
                     'temperature_actuel': p.get('temperature_actuel'),
                     'consigne_python': p.get('consigne_python'),
+                    'consigne_mini': p.get('consigne_mini'),
                     'chauffe': p.get('chauffe') is True,
                     'manuel': p.get('manuel') is True,
                     'manuel_fin': p.get('manuel_fin'),
                     'manuel_consigne': p.get('manuel_consigne', 7),
                 })
+
             return jsonify(success=True, pieces=pieces)
 
         @self.app.put('/api/manuel')

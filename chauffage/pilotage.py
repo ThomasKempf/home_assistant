@@ -126,12 +126,16 @@ def envoyer_chauffage_a_HA(
                     "statue",
                     "dominant"
                 )
+                manuel = informations.get(
+                                    "manuel",
+                                    False
+                                )
 
                 # ==================================================
                 # 4. CALCUL DE LA CONSIGNE
                 # ==================================================
 
-                if statue == "soumis" and not dominant_actif:
+                if statue == "soumis" and not dominant_actif and not manuel:
 
                     consigne = 7.0
 
