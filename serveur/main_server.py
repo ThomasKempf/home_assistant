@@ -78,6 +78,7 @@ class Serveur(GestionFichiers, GestionRoutes):
         print("Test           : http://127.0.0.1:5000/maison")
         print("Test           : http://127.0.0.1:5000/config_pieces")
         print("Test           : http://127.0.0.1:5000/manuel")
+        print("Test           : http://127.0.0.1:5000/utilisateurs")
         print("====================================")
 
         self.app.run(

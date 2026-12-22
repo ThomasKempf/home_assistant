@@ -24,3 +24,7 @@ class RoutesPages:
         @self.app.get("/manuel")
         def manuel():
             return render_template("manuel.html")
+
+        @self.app.get("/utilisateurs")
+        def utilisateurs():
+            return render_template("utilisateurs.html")

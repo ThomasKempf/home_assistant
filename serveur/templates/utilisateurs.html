@@ -1,0 +1,292 @@
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des utilisateurs</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            font-family: Arial, sans-serif;
+            background: #1c1c1c;
+            color: #f0f0f0;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .user-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            padding: 20px;
+            margin-bottom: 15px;
+            background: #2b2b2b;
+            border: 1px solid #444;
+            border-radius: 10px;
+        }
+
+        .user-name {
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+
+        .user-states {
+            display: flex;
+            gap: 8px;
+        }
+
+        .state-button {
+            padding: 10px 14px;
+            border: 1px solid #666;
+            border-radius: 7px;
+            background: #444;
+            color: #ccc;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .state-button:hover {
+            background: #555;
+            color: white;
+        }
+
+        .state-button.active.present,
+        .state-button.active.travail,
+        .state-button.active.absent {
+            background: #3478c8;
+            border-color: #3478c8;
+            color: white;
+        }
+
+        .state-button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
+        .message {
+            text-align: center;
+            margin: 20px 0;
+            min-height: 22px;
+        }
+
+        .success {
+            color: #65cf83;
+        }
+
+        .error {
+            color: #ff7777;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 30px;
+            color: #aaa;
+        }
+
+        @media (max-width: 550px) {
+            body {
+                padding: 15px;
+            }
+
+            .user-card {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 15px;
+            }
+
+            .user-states {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+            }
+
+            .state-button {
+                padding: 10px 5px;
+                font-size: 0.85rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Gestion des utilisateurs</h1>
+
+    <div id="message" class="message"></div>
+
+    <div id="listeUtilisateurs">
+        <div class="empty">Chargement des utilisateurs...</div>
+    </div>
+
+</div>
+
+<script>
+    const API_BASE = "{{ '/flask' if config.MODE == 'L' else '' }}";
+
+    const listeUtilisateurs =
+        document.getElementById("listeUtilisateurs");
+
+    const message = document.getElementById("message");
+
+    const etats = [
+        { valeur: "present", texte: "Présent", classe: "present" },
+        { valeur: "travail", texte: "Travail", classe: "travail" },
+        { valeur: "absent", texte: "Absent", classe: "absent" }
+    ];
+
+    function afficherMessage(texte, type = "") {
+        message.textContent = texte;
+        message.className = "message " + type;
+    }
+
+    async function chargerUtilisateurs() {
+
+        try {
+            const reponse = await fetch(
+                `${API_BASE}/api/utilisateurs`
+            );
+
+            const resultat = await reponse.json();
+
+            if (!reponse.ok || !resultat.success) {
+                throw new Error(
+                    resultat.message || "Impossible de charger les utilisateurs."
+                );
+            }
+
+            afficherUtilisateurs(resultat.utilisateurs);
+
+        } catch (erreur) {
+            listeUtilisateurs.innerHTML =
+                '<div class="empty">Erreur lors du chargement des utilisateurs.</div>';
+
+            afficherMessage(erreur.message, "error");
+        }
+    }
+
+    function afficherUtilisateurs(utilisateurs) {
+
+        listeUtilisateurs.innerHTML = "";
+
+        if (!utilisateurs || utilisateurs.length === 0) {
+            listeUtilisateurs.innerHTML =
+                '<div class="empty">Aucun utilisateur disponible.</div>';
+            return;
+        }
+
+        utilisateurs.forEach(utilisateur => {
+
+            const carte = document.createElement("div");
+            carte.className = "user-card";
+
+            const nom = document.createElement("div");
+            nom.className = "user-name";
+            nom.textContent = utilisateur.nom;
+
+            const controles = document.createElement("div");
+            controles.className = "user-states";
+
+            etats.forEach(etat => {
+
+                const bouton = document.createElement("button");
+
+                bouton.type = "button";
+                bouton.textContent = etat.texte;
+                bouton.className =
+                    `state-button ${etat.classe}`;
+
+                if (utilisateur.etat === etat.valeur) {
+                    bouton.classList.add("active");
+                }
+
+                bouton.addEventListener("click", async () => {
+
+                    if (utilisateur.etat === etat.valeur) {
+                        return;
+                    }
+
+                    const boutons =
+                        controles.querySelectorAll("button");
+
+                    boutons.forEach(b => b.disabled = true);
+
+                    afficherMessage("");
+
+                    try {
+                        const reponse = await fetch(
+                            `${API_BASE}/api/utilisateurs`,
+                            {
+                                method: "PUT",
+                                headers: {
+                                    "Content-Type": "application/json"
+                                },
+                                body: JSON.stringify({
+                                    nom: utilisateur.nom,
+                                    etat: etat.valeur
+                                })
+                            }
+                        );
+
+                        const resultat = await reponse.json();
+
+                        if (!reponse.ok || !resultat.success) {
+                            throw new Error(
+                                resultat.message ||
+                                "Erreur lors de l'enregistrement."
+                            );
+                        }
+
+                        utilisateur.etat = etat.valeur;
+
+                        boutons.forEach(b => {
+                            b.classList.remove("active");
+                        });
+
+                        bouton.classList.add("active");
+
+                        afficherMessage(
+                            `${utilisateur.nom} : ${etat.texte}`,
+                            "success"
+                        );
+
+                    } catch (erreur) {
+                        afficherMessage(erreur.message, "error");
+                    } finally {
+                        boutons.forEach(b => b.disabled = false);
+                    }
+                });
+
+                controles.appendChild(bouton);
+            });
+
+            carte.appendChild(nom);
+            carte.appendChild(controles);
+
+            listeUtilisateurs.appendChild(carte);
+        });
+    }
+
+    chargerUtilisateurs();
+</script>
+
+</body>
+</html>
+```
