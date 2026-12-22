@@ -676,6 +676,37 @@ function creerAxeHoraire() {
 
 /* Affichage des pièces */
 
+function trierPieces(pieces) {
+
+    const minutes = obtenirMinutesActuelles();
+
+    function groupe(piece) {
+
+        const segments = piece.segments || [];
+
+        // Groupe 1 : événement actuellement actif
+        if (estAujourdhui() && segments.some(segment =>
+            segment.etat !== "inactif" &&
+            minutes >= Number(segment.debut) &&
+            minutes < Number(segment.fin)
+        )) {
+            return 1;
+        }
+
+        // Groupe 2 : au moins un événement programmé
+        if (segments.some(segment => segment.etat !== "inactif")) {
+            return 2;
+        }
+
+        // Groupe 3 : aucun événement programmé
+        return 3;
+    }
+
+    // Le tri stable conserve l'ordre du JSON dans chaque groupe.
+    return [...pieces].sort((a, b) => groupe(a) - groupe(b));
+}
+
+
 function afficherPieces(pieces) {
     const conteneur = $("planning");
 
@@ -693,8 +724,9 @@ function afficherPieces(pieces) {
         return;
     }
 
-    pieces.forEach(piece => {
+    trierPieces(pieces).forEach(piece => {
         const carte = creerElement("section", "room-card");
+        carte.dataset.idPiece = String(piece.id);
 
         const segments = piece.segments || [];
 
@@ -780,7 +812,24 @@ function actualiserHeureActuelle() {
     });
 
     actualiserConsignesPieces();
-}
+    // Réorganiser les cartes sans recharger le planning.
+    const conteneur = $("planning");
+
+    const cartes = new Map(
+        [...conteneur.querySelectorAll(".room-card")].map(carte => [
+            carte.dataset.idPiece,
+            carte
+        ])
+    );
+
+    trierPieces(piecesAffichees).forEach(piece => {
+        const carte = cartes.get(String(piece.id));
+
+        if (carte) {
+            conteneur.append(carte);
+        }
+    });
+    }
 
 /* Chargement du planning */
 

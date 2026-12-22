@@ -53,7 +53,20 @@ class Serveur(GestionFichiers, GestionRoutes):
         with self.verrou_sse:
             for client in list(self.clients_sse):
                 client.put("actualiser_manuel")
-    
+
+    def actualiser_pages(self, exception=None):
+        """
+        Demande à tous les navigateurs connectés
+        d'actualiser la page actuellement affichée,
+        sauf celles présentes dans exception.
+        """
+        if exception is None:
+            exception = []
+
+        with self.verrou_sse:
+            for client in list(self.clients_sse):
+                if client not in exception:
+                    client.put("actualiser_pages")
 
     def demarrer(self):
         logging.getLogger("werkzeug").setLevel(logging.ERROR)

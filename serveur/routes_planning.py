@@ -346,11 +346,7 @@ class RoutesPlanning:
 
                     "segments": segments
                 })
-
-            resultat.sort(
-                key=lambda p: p["nom"].lower()
-            )
-
+                
             return jsonify({
                 "success": True,
                 "jour": jour,

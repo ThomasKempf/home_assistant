@@ -205,9 +205,17 @@ async function chargerConfiguration() {
 }
 
 function actualiserContexte() {
-  const travail = $("etat").value === "travail";
-  $("jour-conteneur").classList.toggle("hidden", !travail);
-  chargerEvenements();
+    const travail = $("etat").value === "travail";
+
+    $("jour-conteneur").classList.toggle("hidden", !travail);
+
+    if (travail) {
+        // JavaScript : lundi = 0, dimanche = 6
+        const aujourdHui = (new Date().getDay() + 6) % 7;
+        $("jour").value = String(aujourdHui);
+    }
+
+    chargerEvenements();
 }
 
 async function chargerEvenements() {
