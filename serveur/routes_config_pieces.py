@@ -1,5 +1,5 @@
 from flask import jsonify, request
-
+from json_management import lire_json, ecrire_json
 
 class RoutesConfigPieces:
 
@@ -9,7 +9,7 @@ class RoutesConfigPieces:
         def lire_config_pieces():
 
             with self.verrou_json:
-                data = self.charger_maison()
+                data = lire_json()
 
             pieces = []
 
@@ -57,7 +57,7 @@ class RoutesConfigPieces:
 
             with self.verrou_json:
 
-                data = self.charger_maison()
+                data = lire_json()
 
                 if nom not in data["maison"]:
                     return jsonify({
@@ -70,7 +70,7 @@ class RoutesConfigPieces:
                 piece["statue"] = statut
                 piece["consigne_mini"] = consigne
 
-                self.sauvegarder_maison(data)
+                ecrire_json(data)
 
             self.actualiser_planning()
 

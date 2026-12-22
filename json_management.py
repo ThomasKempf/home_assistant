@@ -227,22 +227,6 @@ class JsonManager:
         modifier_json(modification)
 
     # ==================================================
-    # MODIFICATION MISE A JOUR
-    # ==================================================
-
-    def modifier_mise_a_jour(self, valeur):
-        """
-        Modifie uniquement la clé 'mise_a_jour'
-        dans home_assistant.json.
-        """
-
-        def modification(donnees):
-
-            donnees["mise_a_jour"] = valeur
-
-        modifier_json(modification)
-
-    # ==================================================
     # ACTUALISATION DU JSON
     # ==================================================
 
@@ -305,3 +289,12 @@ class JsonManager:
                     ha["maison"][nom_piece]["id"] = id_piece
 
         modifier_json(modification)
+
+def modifier_mise_a_jour(valeur):
+    """
+    Modifie uniquement la clé 'mise_a_jour'
+    dans home_assistant.json.
+    """
+    donnees = lire_json()
+    donnees["mise_a_jour"] = valeur
+    ecrire_json(donnees)

@@ -1,6 +1,7 @@
 from datetime import datetime
 from math import isfinite
 from flask import jsonify, request
+from json_management import lire_json, ecrire_json
 
 
 class RoutesManuel:
@@ -8,7 +9,7 @@ class RoutesManuel:
         @self.app.get('/api/manuel')
         def lire_manuel():
             with self.verrou_json:
-                data = self.charger_maison()
+                data = lire_json()
             pieces = []
             for nom, p in data['maison'].items():
                 if not isinstance(p, dict):
@@ -43,14 +44,14 @@ class RoutesManuel:
             except (ValueError, TypeError, KeyError):
                 return jsonify(success=False, message='Choisissez une date et une heure futures.'), 400
             with self.verrou_json:
-                data = self.charger_maison()
+                data = lire_json()
                 if not isinstance(nom, str) or nom not in data['maison'] or not isinstance(data['maison'][nom], dict):
                     return jsonify(success=False, message='Pièce introuvable.'), 404
                 piece = data['maison'][nom]
                 piece['manuel'] = True
                 piece['manuel_fin'] = fin.strftime('%Y-%m-%dT%H:%M')
                 piece['manuel_consigne'] = consigne
-                self.sauvegarder_maison(data)
+                ecrire_json(data)
             self.actualiser_planning()
             self.modification_manuelle = True
             return jsonify(success=True, message='Commande manuelle enregistrée.')
@@ -64,7 +65,7 @@ class RoutesManuel:
 
             with self.verrou_json:
 
-                data = self.charger_maison()
+                data = lire_json()
 
                 if nom not in data["maison"]:
                     return jsonify({
@@ -76,7 +77,7 @@ class RoutesManuel:
                 data["maison"][nom]["manuel"] = False
 
                 # Enregistrer le JSON
-                self.sauvegarder_maison(data)
+                ecrire_json(data)
 
                 # Signaler une modification au programme principal
                 self.modification_manuelle = True

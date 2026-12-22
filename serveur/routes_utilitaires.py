@@ -1,6 +1,6 @@
 import re
 import hashlib
-
+from json_management import lire_json
 from datetime import datetime
 
 
@@ -167,7 +167,7 @@ class RoutesUtilitaires:
             return "Sélectionnez au moins une pièce."
 
         with self.verrou_json:
-            data = self.charger_maison()
+            data = lire_json()
 
         if utilisateur not in data["utilisateur"]:
             return "Utilisateur inconnu."

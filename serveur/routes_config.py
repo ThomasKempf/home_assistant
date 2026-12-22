@@ -1,5 +1,5 @@
 from flask import jsonify
-
+from json_management import lire_json
 
 class RoutesConfig:
 
@@ -9,7 +9,7 @@ class RoutesConfig:
         def api_config():
 
             with self.verrou_json:
-                data = self.charger_maison()
+                data = lire_json()
 
             utilisateurs = list(data["utilisateur"].keys())
             pieces = []

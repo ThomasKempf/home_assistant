@@ -1,5 +1,5 @@
 from flask import jsonify, request
-
+from json_management import lire_json, ecrire_json
 
 class RoutesEvenements:
 
@@ -39,7 +39,7 @@ class RoutesEvenements:
 
             with self.verrou_json:
 
-                data = self.charger_maison()
+                data = lire_json()
                 personne = data["utilisateur"].get(utilisateur)
 
             if personne is None:
@@ -116,7 +116,7 @@ class RoutesEvenements:
 
             with self.verrou_json:
 
-                data = self.charger_maison()
+                data = lire_json()
                 personne = data["utilisateur"].get(utilisateur)
 
                 if personne is None:
@@ -149,7 +149,7 @@ class RoutesEvenements:
 
                 personne["evenements"] = racine
 
-                self.sauvegarder_maison(data)
+                ecrire_json(data)
 
             self.actualiser_planning()
 
@@ -193,7 +193,7 @@ class RoutesEvenements:
 
             with self.verrou_json:
 
-                data = self.charger_maison()
+                data = lire_json()
                 personne = data["utilisateur"].get(utilisateur)
 
                 if personne is None:
@@ -239,7 +239,7 @@ class RoutesEvenements:
 
                 personne["evenements"] = racine
 
-                self.sauvegarder_maison(data)
+                ecrire_json(data)
 
             self.actualiser_planning()
 
@@ -282,7 +282,7 @@ class RoutesEvenements:
 
             with self.verrou_json:
 
-                data = self.charger_maison()
+                data = lire_json()
                 personne = data["utilisateur"].get(utilisateur)
 
                 if personne is None:
@@ -313,7 +313,7 @@ class RoutesEvenements:
 
                 personne["evenements"] = racine
 
-                self.sauvegarder_maison(data)
+                ecrire_json(data)
 
             self.actualiser_planning()
 

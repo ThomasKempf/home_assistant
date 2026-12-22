@@ -7,7 +7,7 @@ from json_management import lire_json, ecrire_json
 def charger(fichier='home_assistant.json'):
     """Charge et vérifie le contenu du fichier JSON."""
 
-    donnees = lire_json(fichier)
+    donnees = lire_json()
 
     if (
         not isinstance(donnees, dict)

@@ -1,5 +1,5 @@
 import json
-
+from json_management import lire_json
 from queue import Queue, Empty
 from datetime import datetime
 
@@ -87,7 +87,7 @@ class RoutesPlanning:
                 }), 400
 
             with self.verrou_json:
-                data = self.charger_maison()
+                data = lire_json()
 
             planning = {}
 
