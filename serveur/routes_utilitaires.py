@@ -160,8 +160,8 @@ class RoutesUtilitaires:
         except ValueError:
             return "Horaire invalide."
 
-        if heure_debut >= heure_fin:
-            return "L'heure de fin doit être après l'heure de début."
+        if heure_debut == heure_fin:
+            return "L'heure de début et l'heure de fin doivent être différentes."
 
         if not isinstance(pieces, dict) or not pieces:
             return "Sélectionnez au moins une pièce."

@@ -91,6 +91,10 @@ class RoutesPlanning:
 
             planning = {}
 
+            # Jour précédent.
+            # Lundi = 0, dimanche = 6.
+            jour_precedent = (jour - 1) % 7
+
             noms_pieces = {}
 
             for nom, piece in data["maison"].items():
@@ -125,16 +129,47 @@ class RoutesPlanning:
                     if not isinstance(evenement, dict):
                         continue
 
-                    # Filtrage des jours pour le mode Travail.
+                    # ------------------------------------------
+                    # JOURS DE PROGRAMMATION
+                    # ------------------------------------------
+
+                    jours = evenement.get(
+                        "jour",
+                        [1, 1, 1, 1, 1, 1, 1]
+                    )
+
                     if etat_actuel == "travail":
 
-                        jours = evenement.get("jour", [])
+                        programme_aujourdhui = (
+                            self._evenement_programme_ce_jour(
+                                jours,
+                                jour
+                            )
+                        )
 
-                        if not self._evenement_programme_ce_jour(
-                            jours,
-                            jour
-                        ):
-                            continue
+                        programme_veille = (
+                            self._evenement_programme_ce_jour(
+                                jours,
+                                jour_precedent
+                            )
+                        )
+
+                    else:
+
+                        # Mode présent :
+                        # événement valable tous les jours.
+                        programme_aujourdhui = True
+                        programme_veille = True
+
+                    if (
+                        not programme_aujourdhui
+                        and not programme_veille
+                    ):
+                        continue
+
+                    # ------------------------------------------
+                    # HORAIRES
+                    # ------------------------------------------
 
                     debut = evenement.get("debut", "")
                     fin = evenement.get("fin", "")
@@ -164,8 +199,56 @@ class RoutesPlanning:
                     except (ValueError, TypeError):
                         continue
 
-                    if debut_minutes >= fin_minutes:
+                    # Un événement de durée nulle est ignoré.
+                    if debut_minutes == fin_minutes:
                         continue
+
+                    # ------------------------------------------
+                    # RÉPARTITION SUR LES JOURNÉES
+                    # ------------------------------------------
+
+                    plages = []
+
+                    if debut_minutes < fin_minutes:
+
+                        # Événement classique.
+                        # Exemple : 08:00 -> 20:00.
+
+                        if programme_aujourdhui:
+                            plages.append((
+                                debut_minutes,
+                                fin_minutes
+                            ))
+
+                    else:
+
+                        # Événement traversant minuit.
+                        # Exemple : 22:00 -> 02:00.
+
+                        # Partie du jour de début :
+                        # 22:00 -> 24:00.
+
+                        if programme_aujourdhui:
+                            plages.append((
+                                debut_minutes,
+                                1440
+                            ))
+
+                        # Partie provenant du jour précédent :
+                        # 00:00 -> 02:00.
+
+                        if programme_veille:
+                            plages.append((
+                                0,
+                                fin_minutes
+                            ))
+
+                    if not plages:
+                        continue
+
+                    # ------------------------------------------
+                    # PIÈCES CONCERNÉES
+                    # ------------------------------------------
 
                     pieces = evenement.get("pieces", {})
 
@@ -196,25 +279,39 @@ class RoutesPlanning:
                         if not 5 <= temperature <= 30:
                             continue
 
-                        evenement_piece = {
-                            "identifiant": identifiant,
-                            "nom": str(
-                                evenement.get("nom") or cle
-                            ),
-                            "utilisateur": utilisateur,
-                            "etat": etat_actuel,
-                            "debut": debut,
-                            "fin": fin,
-                            "debut_minutes": debut_minutes,
-                            "fin_minutes": fin_minutes,
-                            "temperature": temperature,
-                            "couleur": couleur
-                        }
+                        # Une entrée est créée pour chaque
+                        # portion visible sur la journée.
 
-                        planning.setdefault(
-                            id_piece,
-                            []
-                        ).append(evenement_piece)
+                        for debut_plage, fin_plage in plages:
+
+                            evenement_piece = {
+                                "identifiant": identifiant,
+                                "nom": str(
+                                    evenement.get("nom") or cle
+                                ),
+                                "utilisateur": utilisateur,
+                                "etat": etat_actuel,
+
+                                "debut": (
+                                    f"{debut_plage // 60:02d}:"
+                                    f"{debut_plage % 60:02d}"
+                                ),
+
+                                "fin": (
+                                    f"{fin_plage // 60:02d}:"
+                                    f"{fin_plage % 60:02d}"
+                                ),
+
+                                "debut_minutes": debut_plage,
+                                "fin_minutes": fin_plage,
+                                "temperature": temperature,
+                                "couleur": couleur
+                            }
+
+                            planning.setdefault(
+                                id_piece,
+                                []
+                            ).append(evenement_piece)
 
             # --------------------------------------------------
             # CALCUL DES SEGMENTS PAR PIÈCE
@@ -249,16 +346,19 @@ class RoutesPlanning:
                         )
 
                         if fin_manuelle > maintenant:
+
                             debut_minutes = (
                                 maintenant.hour * 60
                                 + maintenant.minute
                             )
 
                             if fin_manuelle.date() == maintenant.date():
+
                                 fin_minutes = (
                                     fin_manuelle.hour * 60
                                     + fin_manuelle.minute
                                 )
+
                             else:
                                 fin_minutes = 1440
 
@@ -266,6 +366,7 @@ class RoutesPlanning:
                                 5 <= temperature_forcage <= 30
                                 and debut_minutes < fin_minutes
                             ):
+
                                 evenements.append({
                                     "identifiant": f"forcage|{id_piece}",
                                     "nom": "Forçage",
@@ -283,6 +384,10 @@ class RoutesPlanning:
                     except (ValueError, TypeError):
                         pass
 
+                # --------------------------------------------------
+                # TRI DES ÉVÉNEMENTS
+                # --------------------------------------------------
+
                 evenements.sort(
                     key=lambda e: (
                         e["debut_minutes"],
@@ -291,6 +396,10 @@ class RoutesPlanning:
                         e["identifiant"]
                     )
                 )
+
+                # --------------------------------------------------
+                # LIMITES HORAIRES
+                # --------------------------------------------------
 
                 limites = {0, 1440}
 
@@ -302,6 +411,10 @@ class RoutesPlanning:
                 limites = sorted(limites)
 
                 segments = []
+
+                # --------------------------------------------------
+                # CONSTRUCTION DES SEGMENTS
+                # --------------------------------------------------
 
                 for index in range(len(limites) - 1):
 
@@ -385,7 +498,10 @@ class RoutesPlanning:
                     else:
                         segments.append(segment)
 
-                # Toutes les pièces sont conservées.
+                # --------------------------------------------------
+                # RÉSULTAT DE LA PIÈCE
+                # --------------------------------------------------
+
                 resultat.append({
                     "id": id_piece,
                     "nom": nom_piece,
@@ -415,5 +531,3 @@ class RoutesPlanning:
                 "mise_a_jour": data.get("mise_a_jour", ""),
                 "pieces": resultat
             })
-        
-        

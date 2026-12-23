@@ -389,8 +389,8 @@ $("form-evenement").addEventListener("submit", async event => {
         throw new Error("Saisissez les heures au format 24 h HH:MM (00:00 à 23:59).");
     }
 
-    if (donnees.debut >= donnees.fin) {
-        throw new Error("L'heure de fin doit être après l'heure de début.");
+    if (donnees.debut === donnees.fin) {
+        throw new Error("L'heure de début et l'heure de fin doivent être différentes.");
     }
     if (!Object.keys(donnees.pieces).length) throw new Error("Sélectionnez au moins une pièce.");
     if (donnees.etat === "travail" && !donnees.jour.some(Boolean)) {

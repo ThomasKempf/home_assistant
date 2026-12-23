@@ -11,21 +11,88 @@ def en_dictionnaire(valeur):
 
 
 def actif(evenement, maintenant, mode):
+    """
+    Vérifie si un événement est actif à l'heure actuelle.
+
+    Gère les événements classiques et ceux traversant minuit.
+    En mode travail, les jours sélectionnés correspondent
+    aux jours de début de l'événement.
+    """
+
+    # Vérifier que l'événement est un dictionnaire.
     if not isinstance(evenement, dict):
         return False
+
     try:
-        debut = datetime.strptime(evenement["debut"], "%H:%M").time()
-        fin = datetime.strptime(evenement["fin"], "%H:%M").time()
+        # Récupérer les horaires.
+        debut = datetime.strptime(
+            evenement["debut"], "%H:%M"
+        ).time()
+
+        fin = datetime.strptime(
+            evenement["fin"], "%H:%M"
+        ).time()
+
     except (KeyError, ValueError, TypeError):
         return False
-    # Les plages traversant minuit ne sont pas prises en charge.
-    if not (debut <= maintenant.time() < fin):
+
+    heure_actuelle = maintenant.time()
+
+    # Jour auquel l'événement a commencé.
+    jour_debut = maintenant.weekday()
+
+    # --------------------------------------------------
+    # ÉVÉNEMENT CLASSIQUE
+    # Exemple : 08:00 -> 18:00
+    # --------------------------------------------------
+
+    if debut < fin:
+
+        if not (debut <= heure_actuelle < fin):
+            return False
+
+    # --------------------------------------------------
+    # ÉVÉNEMENT TRAVERSANT MINUIT
+    # Exemple : 22:00 -> 02:00
+    # --------------------------------------------------
+
+    elif debut > fin:
+
+        if heure_actuelle >= debut:
+            # Première partie : aujourd'hui, après 22:00.
+            jour_debut = maintenant.weekday()
+
+        elif heure_actuelle < fin:
+            # Deuxième partie : après minuit.
+            # L'événement a commencé la veille.
+            jour_debut = (maintenant.weekday() - 1) % 7
+
+        else:
+            # Entre 02:00 et 22:00 : événement inactif.
+            return False
+
+    # --------------------------------------------------
+    # DÉBUT ET FIN IDENTIQUES
+    # --------------------------------------------------
+
+    else:
         return False
+
+    # --------------------------------------------------
+    # VÉRIFICATION DES JOURS EN MODE TRAVAIL
+    # --------------------------------------------------
+
     if mode == "travail":
+
         jours = evenement.get("jour")
+
         if not isinstance(jours, list) or len(jours) != 7:
             return False
-        return jours[maintenant.weekday()] in (1, True, "1")
+
+        # Vérifier le jour de début de l'événement.
+        return jours[jour_debut] in (1, True, "1")
+
+    # Pour les autres modes, seule la plage horaire compte.
     return True
 
 
